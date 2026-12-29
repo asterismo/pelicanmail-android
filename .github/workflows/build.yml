@@ -73,8 +73,12 @@ jobs:
           unset KEYSTORE_BASE64
           ./gradlew --no-daemon --console=plain :app:assembleRelease 2>&1 | tee release.log
           if [ -n "${KEYSTORE_FILE:-}" ]; then
-            "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs \
-              app/build/outputs/apk/release/app-release.apk
+            "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify -v --print-certs \
+              app/build/outputs/apk/release/app-release.apk | tee firma.log
+            # La huella es pública: sirve para comprobar que siempre firma la misma clave.
+            huella=$(sed -n 's/.*certificate SHA-256 digest: //p' firma.log | sort -u | paste -sd' ')
+            clave=$(sed -nE 's/.*key (algorithm|size \(bits\)): //p' firma.log | paste -sd' ')
+            echo "::notice title=APK firmado::Clave $clave, certificado SHA-256 $huella"
           fi
 
       - name: Anotar los errores
