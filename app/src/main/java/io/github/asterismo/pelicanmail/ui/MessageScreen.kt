@@ -56,6 +56,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import io.github.asterismo.pelicanmail.R
 import io.github.asterismo.pelicanmail.data.MailMessage
+import io.github.asterismo.pelicanmail.mail.Links
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -244,9 +245,7 @@ private fun Attachments(vm: MainViewModel, view: MessageView, m: MailMessage) {
     }
 }
 
-private val URL = Regex("""\bhttps?://[^\s<>"]+""", RegexOption.IGNORE_CASE)
-
-/** El texto con las direcciones web tocables y las citas en otro color. */
+/** El texto con las direcciones tocables y las citas en otro color. */
 @Composable
 private fun withLinks(text: String): AnnotatedString {
     val context = LocalContext.current
@@ -259,32 +258,18 @@ private fun withLinks(text: String): AnnotatedString {
                 val quoted = line.startsWith(">")
                 if (quoted) pushStyle(SpanStyle(color = quote))
                 var pos = 0
-                for (m in URL.findAll(line)) {
-                    val url = trimUrl(m.value)
-                    append(line.substring(pos, m.range.first))
+                for (link in Links.find(line)) {
+                    append(line.substring(pos, link.range.first))
                     withLink(
-                        LinkAnnotation.Url(url, TextLinkStyles(SpanStyle(color = primary, textDecoration = TextDecoration.Underline))) {
-                            Outside.link(context, url)
+                        LinkAnnotation.Url(link.url, TextLinkStyles(SpanStyle(color = primary, textDecoration = TextDecoration.Underline))) {
+                            Outside.link(context, link.url)
                         },
-                    ) { append(url) }
-                    pos = m.range.first + url.length
+                    ) { append(line.substring(link.range)) }
+                    pos = link.range.last + 1
                 }
                 append(line.substring(pos))
                 if (quoted) pop()
             }
         }
     }
-}
-
-/** El punto final de la oración o el paréntesis que la encierra no son de la dirección. */
-private fun trimUrl(url: String): String {
-    var u = url
-    while (u.isNotEmpty()) {
-        val c = u.last()
-        val extra = c in ".,;:!?'*" || (c == ')' && u.count { it == '(' } < u.count { it == ')' }) ||
-            (c == ']' && u.count { it == '[' } < u.count { it == ']' })
-        if (!extra) break
-        u = u.dropLast(1)
-    }
-    return u
 }

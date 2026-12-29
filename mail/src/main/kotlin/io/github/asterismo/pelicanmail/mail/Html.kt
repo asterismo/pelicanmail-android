@@ -9,7 +9,7 @@ package io.github.asterismo.pelicanmail.mail
 object Html {
     private val ENTITY = Regex("""&(#\d{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,30});?""")
     private val HREF = Regex("""\bhref\s*+=\s*+("[^"]*+"|'[^']*+'|[^\s>]++)""", RegexOption.IGNORE_CASE)
-    private val WEB = Regex("^(https?|mailto):", RegexOption.IGNORE_CASE)
+    private val WEB = Regex("^(https?|mailto|news|nntps?):", RegexOption.IGNORE_CASE)
 
     /** Lo que se saca con su contenido. */
     private val HIDDEN = setOf("script", "style", "title", "template", "noscript")
@@ -142,7 +142,7 @@ object Html {
         fun link(href: String, start: Int) {
             if (!WEB.containsMatchIn(href)) return
             val label = sb.substring(start.coerceAtMost(sb.length)).trim()
-            val bare = href.substringAfter("://").removePrefix("mailto:").trimEnd('/')
+            val bare = href.substringAfter("://").removePrefix("mailto:").removePrefix("news:").trimEnd('/')
             if (label.isEmpty() || label.trimEnd('/').endsWith(bare, ignoreCase = true)) return
             sb.append(" <").append(href.replace("<", "%3C").replace(">", "%3E")).append('>')
             space = true

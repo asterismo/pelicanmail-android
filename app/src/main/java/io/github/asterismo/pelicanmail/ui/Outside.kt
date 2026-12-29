@@ -28,8 +28,8 @@ object Outside {
     private fun toast(context: Context, text: Int) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
 
     fun link(context: Context, url: String) {
-        val uri = Uri.parse(url)
-        if (uri.scheme?.lowercase() !in setOf("http", "https", "mailto")) return
+        val uri = Uri.parse(url).normalizeScheme()
+        if (uri.scheme?.lowercase() !in setOf("http", "https", "mailto", "news", "nntp", "nntps")) return
         start(context, Intent(Intent.ACTION_VIEW, uri))
     }
 
