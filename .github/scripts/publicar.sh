@@ -1,9 +1,9 @@
 #!/bin/bash
 # Uso: publicar.sh APK
-# Deja el APK firmado en la versión preliminar «ultima», que tiene siempre la misma dirección:
-# https://github.com/asterismo/pelicanmail-android/releases/download/ultima/PelicanMail.apk
+# Deja el APK firmado en la versión preliminar «ultimo», que tiene siempre la misma dirección:
+# https://github.com/asterismo/pelicanmail-android/releases/download/ultimo/PelicanMail.apk
 set -euo pipefail
-TAG=ultima
+TAG=ultimo
 CERT=07b2d317e05b91af41e13fd5f0ea798dc008a1107e7cbd94070366bfa1066c0e
 
 # Android no actualiza una app si cambia la clave: con otra firma no se publica.

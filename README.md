@@ -8,12 +8,12 @@ Cliente de correo libre y liviano para IMAP y SMTP. Es la versión Android de
 
 ## Descargar
 
-**[Descargar PelicanMail.apk](https://github.com/asterismo/pelicanmail-android/releases/download/ultima/PelicanMail.apk)**
+**[Descargar PelicanMail.apk](https://github.com/asterismo/pelicanmail-android/releases/download/ultimo/PelicanMail.apk)**
 
 Es siempre la última compilación que pasó las pruebas, firmada; todavía no es una versión
 final. Se instala encima de la anterior sin perder nada. Android pide permiso la primera vez
 para instalar desde el navegador. De qué cambio salió y su SHA-256 están en
-[Última compilación](https://github.com/asterismo/pelicanmail-android/releases/tag/ultima).
+[Última compilación](https://github.com/asterismo/pelicanmail-android/releases/tag/ultimo).
 
 ## Qué hace
 
