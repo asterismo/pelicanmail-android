@@ -1,5 +1,5 @@
 #!/bin/bash
-# Uso: abrir.sh APK APK_DE_PRUEBAS
+# Uso: abrir.sh APK APK_DE_PRUEBAS CERTIFICADO_DEL_SERVIDOR
 # Instala la app en el emulador, la abre, comprueba que siga andando y corre las pruebas.
 set -eu
 PKG=io.github.asterismo.pelicanmail.debug
@@ -21,7 +21,8 @@ if ! adb shell cat /sdcard/ui.xml | grep -q PelicanMail; then
 fi
 
 adb install -r "$2"
-adb shell am instrument -w "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r' | tee pruebas.log
+huella=$(openssl x509 -in "$3" -outform DER | sha256sum | cut -d' ' -f1)
+adb shell am instrument -w -e huella "$huella" "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r' | tee pruebas.log
 if ! grep -q '^OK (' pruebas.log; then
     msg=$(head -c 3000 pruebas.log)
     msg=${msg//'%'/'%25'}

@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -181,6 +182,7 @@ class BackupForm(private val repo: MailRepository, private val scope: CoroutineS
 @Composable
 fun BackupScreen(vm: MainViewModel, form: BackupForm) {
     val context = LocalContext.current
+    val current by vm.repo.accounts.collectAsState()
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) form.export(context, uri)
     }
@@ -232,7 +234,7 @@ fun BackupScreen(vm: MainViewModel, form: BackupForm) {
                     Text(stringResource(R.string.backup_accounts), style = MaterialTheme.typography.titleMedium)
                     for (a in s.accounts) Text("• ${a.name} <${a.email}>" + if (a.enabled) "" else " (${stringResource(R.string.backup_disabled)})")
                     if (s.accounts.any { !it.enabled }) Text(stringResource(R.string.backup_disabled_text), style = MaterialTheme.typography.bodySmall)
-                    if (vm.repo.accounts.value.isNotEmpty()) Notice(stringResource(R.string.backup_replace), bad = true)
+                    if (current.isNotEmpty()) Notice(stringResource(R.string.backup_replace), bad = true)
                     Button(onClick = { form.apply() }) { Text(stringResource(R.string.backup_import)) }
                     Cancel(form)
                 }
