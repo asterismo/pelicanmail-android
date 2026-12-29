@@ -49,6 +49,8 @@ class ComposeTest {
         val mine = message("From: yo@example.com\nTo: Beto <beto@example.org>\nSubject: RE: a")
         assertEquals("Beto <beto@example.org>", Composition.reply(mine, "", false, own, "", words).to)
         assertEquals("RE: a", Composition.reply(mine, "", false, own, "", words).subject)
+        val self = message("From: Yo <yo@example.com>\nTo: yo@example.com\nSubject: a")
+        assertEquals("Yo <yo@example.com>", Composition.reply(self, "", false, own, "", words).to)
         val list = message("From: ana@example.org\nReply-To: lista@example.org\nSubject: a")
         assertEquals("lista@example.org", Composition.reply(list, "", false, own, "", words).to)
     }

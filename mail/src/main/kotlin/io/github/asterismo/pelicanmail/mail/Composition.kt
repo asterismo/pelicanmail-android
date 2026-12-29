@@ -39,6 +39,8 @@ data class Composition(
             fun without(list: List<Address>) = list.filter { it.email.isNotEmpty() && seen.add(it.email.lowercase()) }.joinToString(", ")
             // Si el mensaje era propio, se responde a quienes se les escribió.
             val to = without(h.addresses("Reply-To").ifEmpty { h.addresses("From") }).ifEmpty { without(h.addresses("To")) }
+                // Un mensaje de uno para uno mismo.
+                .ifEmpty { h.addresses("From").joinToString(", ") }
             val id = h.ids("Message-ID").firstOrNull()
             return Composition(
                 to = to,

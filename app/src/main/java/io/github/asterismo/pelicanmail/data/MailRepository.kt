@@ -612,11 +612,18 @@ class MailRepository(context: Context) {
         }
     }
 
+    /** La carpeta de ese uso. Si hubo que crearla, aparece en la lista enseguida. */
+    private fun ensure(id: String, client: ImapClient, use: Special): String {
+        val raw = FolderOps(client, id, cache, store).ensure(use)
+        if (store.folders().none { it.account == id && it.folder.raw == raw }) listFolders(id, client)
+        return raw
+    }
+
     /** Sube a Enviados lo pendiente; devuelve en qué carpeta quedó. */
     private fun storeCopies(id: String, client: ImapClient): String? {
         val files = File(pending, id).listFiles { f -> f.name.endsWith(".eml") }.orEmpty().sortedBy { it.name }
         if (files.isEmpty()) return null
-        val raw = FolderOps(client, id, cache, store).ensure(Special.SENT)
+        val raw = ensure(id, client, Special.SENT)
         for (f in files) {
             client.append(raw, listOf("\\Seen"), f.readBytes())
             f.delete()
@@ -628,7 +635,7 @@ class MailRepository(context: Context) {
     suspend fun saveDraft(a: Account, m: OutgoingMessage, old: DraftRef) = withContext(Dispatchers.IO) {
         val w = worker(a.id) ?: throw IOException("Account disabled")
         val raw = w.submit(first = true) { client ->
-            val raw = FolderOps(client, a.id, cache, store).ensure(Special.DRAFTS)
+            val raw = ensure(a.id, client, Special.DRAFTS)
             client.select(raw)
             val before = oldDrafts(client, old, raw)
             client.append(raw, listOf("\\Draft", "\\Seen"), m.build(withBcc = true))
