@@ -16,6 +16,8 @@ import io.github.asterismo.pelicanmail.R
 import io.github.asterismo.pelicanmail.data.AccountState
 import io.github.asterismo.pelicanmail.data.CopyException
 import io.github.asterismo.pelicanmail.data.NoPasswordException
+import io.github.asterismo.pelicanmail.data.NoSpaceException
+import io.github.asterismo.pelicanmail.data.OfflineException
 import io.github.asterismo.pelicanmail.mail.ImapAuthException
 import io.github.asterismo.pelicanmail.mail.ImapFolder
 import io.github.asterismo.pelicanmail.mail.BackupPassphraseException
@@ -45,6 +47,8 @@ fun errorText(c: Context, e: Throwable): String = when (e) {
     is CopyException -> c.getString(R.string.error_copy, errorText(c, e.cause))
     is MissingKeysException -> c.getString(R.string.error_missing_keys, e.emails.joinToString(", "))
     is NoSigningKeyException -> c.getString(R.string.error_no_signing_key, e.email)
+    is OfflineException -> c.getString(R.string.error_offline)
+    is NoSpaceException -> c.getString(R.string.error_no_space)
     is NotBackupException -> c.getString(R.string.error_not_backup)
     is BackupPassphraseException -> c.getString(R.string.error_backup_passphrase)
     is NoPasswordException -> c.getString(R.string.error_no_password)

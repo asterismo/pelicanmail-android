@@ -64,7 +64,7 @@ fun FolderScreen(vm: MainViewModel, list: MessageList) {
     val folder = mine.firstOrNull { it.raw == list.raw }
     // En Enviados y Borradores importa a quién, no quién.
     val outgoing = remember(mine) {
-        list.raw in listOfNotNull(Special.SENT.find(mine)?.raw, Special.DRAFTS.find(mine)?.raw)
+        list.raw in listOfNotNull(Special.SENT.find(mine)?.raw, Special.DRAFTS.find(mine)?.raw, Special.QUEUE.find(mine)?.raw)
     }
     val drafts = remember(mine) { Special.DRAFTS.find(mine)?.raw }
     LaunchedEffect(changes) { list.reload() }

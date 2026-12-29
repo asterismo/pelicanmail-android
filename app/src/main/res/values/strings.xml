@@ -110,7 +110,7 @@
     <string name="message_id">Identifier:</string>
     <string name="view_text">Text</string>
     <string name="view_html">HTML</string>
-    <string name="remote_blocked">Remote images are blocked: loading them would tell the sender that you read the message.</string>
+    <string name="remote_blocked">Blocked remote content: %1$d. Loading it would tell the sender that you read the message.</string>
     <string name="save">Save</string>
     <string name="save_all">Save all</string>
     <string name="saved">Saved</string>
@@ -295,4 +295,11 @@
     <string name="pref_check_text">Every 15 minutes, with a notification if something new arrived. Android may delay it to save battery.</string>
     <string name="notifications_off">Notifications are turned off for PelicanMail, so new mail is not announced.</string>
     <string name="notifications_settings">Open settings</string>
+    <string name="share">Share</string>
+    <string name="offline">Offline</string>
+    <string name="go_offline">Work offline</string>
+    <string name="go_online">Go back online</string>
+    <string name="error_offline">You are working offline. To connect, choose “Go back online” in the menu of the first screen.</string>
+    <string name="error_no_space">There is not enough free space on the phone.</string>
+    <string name="open_failed">The file could not be opened.</string>
 </resources>

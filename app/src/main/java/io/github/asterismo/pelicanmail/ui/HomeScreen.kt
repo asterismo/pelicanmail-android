@@ -94,13 +94,14 @@ fun HomeScreen(vm: MainViewModel) {
     val folders by vm.folders.collectAsState()
     val context = LocalContext.current
     val request = rememberNotificationRequest()
+    val prefs by vm.repo.prefs.reading.collectAsState()
     LaunchedEffect(accounts.isNotEmpty()) {
         if (accounts.isNotEmpty() && !CheckWorker.allowed(context) && vm.repo.prefs.askNotificationsOnce()) request()
     }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            AppBar(title = stringResource(R.string.app_name)) {
+            AppBar(title = stringResource(R.string.app_name), subtitle = if (prefs.offline) stringResource(R.string.offline) else null) {
                 if (accounts.isNotEmpty()) {
                     IconButton(onClick = { vm.refreshAll() }) {
                         Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.refresh))
@@ -112,6 +113,7 @@ fun HomeScreen(vm: MainViewModel) {
                         R.string.address_book to { vm.push(Screen.Contacts(null)) },
                         R.string.keys to { vm.push(Screen.Keys) },
                         R.string.preferences to { vm.push(Screen.Preferences) },
+                        (if (prefs.offline) R.string.go_online else R.string.go_offline) to { vm.repo.setOffline(!prefs.offline) },
                         R.string.backup to { vm.backup() },
                         R.string.log to { vm.push(Screen.Log) },
                         R.string.about to { vm.push(Screen.About) },

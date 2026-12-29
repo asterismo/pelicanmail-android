@@ -109,7 +109,7 @@
     <string name="message_id">Kennung:</string>
     <string name="view_text">Text</string>
     <string name="view_html">HTML</string>
-    <string name="remote_blocked">Externe Bilder sind blockiert: Beim Laden erführe der Absender, dass du die Nachricht gelesen hast.</string>
+    <string name="remote_blocked">Blockierte externe Inhalte: %1$d. Beim Laden erführe der Absender, dass du die Nachricht gelesen hast.</string>
     <string name="save">Speichern</string>
     <string name="save_all">Alle speichern</string>
     <string name="saved">Gespeichert</string>
@@ -294,4 +294,11 @@
     <string name="pref_check_text">Alle 15 Minuten, mit Benachrichtigung bei neuer Post. Android kann es verzögern, um Akku zu sparen.</string>
     <string name="notifications_off">Benachrichtigungen für PelicanMail sind aus: Neue E-Mails werden nicht gemeldet.</string>
     <string name="notifications_settings">Einstellungen öffnen</string>
+    <string name="share">Teilen</string>
+    <string name="offline">Offline</string>
+    <string name="go_offline">Offline arbeiten</string>
+    <string name="go_online">Wieder online gehen</string>
+    <string name="error_offline">Du arbeitest offline. Wähle zum Verbinden „Wieder online gehen“ im Menü des Startbildschirms.</string>
+    <string name="error_no_space">Auf dem Telefon ist nicht genug Speicherplatz frei.</string>
+    <string name="open_failed">Die Datei konnte nicht geöffnet werden.</string>
 </resources>

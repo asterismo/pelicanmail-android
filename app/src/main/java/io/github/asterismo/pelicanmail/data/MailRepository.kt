@@ -23,6 +23,7 @@ import io.github.asterismo.pelicanmail.mail.MimePart
 import io.github.asterismo.pelicanmail.mail.NetLog
 import io.github.asterismo.pelicanmail.mail.NewMail
 import io.github.asterismo.pelicanmail.mail.OutgoingMessage
+import io.github.asterismo.pelicanmail.mail.PendingFlags
 import io.github.asterismo.pelicanmail.mail.Pgp
 import io.github.asterismo.pelicanmail.mail.PgpKey
 import io.github.asterismo.pelicanmail.mail.ServerGuess
@@ -66,6 +67,8 @@ class AccountTestException(val outgoing: Boolean, override val cause: Exception)
 /** El mensaje salió, pero no se pudo guardar la copia; se reintenta en la próxima sincronización. */
 class CopyException(override val cause: IOException) : IOException(cause.message, cause)
 
+class NoSpaceException : IOException("Not enough free space")
+
 /** Un borrador en el servidor: el identificador que comparten sus versiones y, si se abrió uno, cuál. */
 class DraftRef(val id: String, val raw: String? = null, val uid: Long? = null)
 
@@ -84,6 +87,7 @@ class MailRepository(context: Context) {
 
     /** Copias de mensajes ya enviados que todavía no llegaron a la carpeta Enviados. */
     private val pending = File(context.filesDir, "pendientes")
+    private val pendingFlags = PendingFlags(File(pending, "marcas"))
     private val accountsFile = AccountsFile(File(config, "accounts.conf"))
     val prefs = Prefs(File(config, "pelicanmail.conf"))
     private val secrets = Secrets(File(config, "claves"))
@@ -210,6 +214,7 @@ class MailRepository(context: Context) {
         store.removeAccount(id)
         cache.removeAccount(id)
         File(pending, id).deleteRecursively()
+        pendingFlags.forget(id)
         _states.update { it - id }
         changed()
     }
@@ -234,6 +239,18 @@ class MailRepository(context: Context) {
 
     fun syncAll() = accounts.value.filter { it.enabled }.forEach { sync(it.id) }
 
+    private val offline: Boolean get() = prefs.reading.value.offline
+
+    fun setOffline(on: Boolean) {
+        prefs.set(prefs.reading.value.copy(offline = on))
+        if (on) {
+            // Corta también lo que esté en curso.
+            for (a in accounts.value) restart(a.id)
+        } else {
+            syncAll()
+        }
+    }
+
     /** El botón de actualizar. */
     fun refresh(id: String, raw: String? = null) {
         worker(id)?.retry()
@@ -242,8 +259,10 @@ class MailRepository(context: Context) {
 
     /** La lista de carpetas y la Entrada. */
     fun sync(id: String) {
+        if (offline) return
         val w = worker(id) ?: return
         w.submit { client ->
+            sendFlags(id, client)
             // Primero la lista, que es rápida; contar los no leídos es un pedido por carpeta.
             val folders = listFolders(id, client)
             try {
@@ -277,8 +296,11 @@ class MailRepository(context: Context) {
     }
 
     private fun startSync(id: String, raw: String): Deferred<Unit>? {
+        if (offline) return null
         val w = worker(id) ?: return null
         return w.submit { client ->
+            // Si no, las marcas viejas del servidor pisarían las de acá.
+            sendFlags(id, client)
             var last = 0L
             // La carpeta pudo borrarse o renombrarse mientras esto esperaba su turno.
             if (raw != "INBOX" && store.folders().none { it.account == id && it.folder.raw == raw }) return@submit
@@ -346,7 +368,7 @@ class MailRepository(context: Context) {
         val a = accounts.value.firstOrNull { it.id == id && it.enabled } ?: return null
         return synchronized(workers) {
             workers.getOrPut(id) {
-                AccountWorker(a, { password(id, Secrets.INCOMING) }, log) { state(id, it) }
+                AccountWorker(a, { password(id, Secrets.INCOMING) }, { offline }, log) { state(id, it) }
             }
         }
     }
@@ -388,8 +410,12 @@ class MailRepository(context: Context) {
     }
 
     /** Abre un respaldo aparte, sin tocar nada todavía. Devuelve sus cuentas. */
-    suspend fun openBackup(input: InputStream, passphrase: String?, progress: (Int) -> Unit): List<Account> = withContext(Dispatchers.IO) {
+    suspend fun openBackup(
+        input: InputStream, passphrase: String?, size: Long = 0, progress: (Int) -> Unit,
+    ): List<Account> = withContext(Dispatchers.IO) {
         staging.deleteRecursively()
+        // Descomprimido, el correo ocupa alrededor del doble.
+        if (config.absoluteFile.parentFile!!.usableSpace < size * 2) throw NoSpaceException()
         try {
             Backup.open(input, staging, passphrase, progress)
             AccountsFile(File(staging, "config/accounts.conf")).load()
@@ -461,6 +487,9 @@ class MailRepository(context: Context) {
     suspend fun open(item: MailItem): MailMessage? = withContext(Dispatchers.IO) {
         source(item)?.let { data -> MimePart.parse(data).let { MailMessage(it, pgp.open(it)) } }
     }
+
+    /** Un mensaje suelto: un archivo .eml, o uno que venía adjunto. */
+    suspend fun open(data: ByteArray): MailMessage = withContext(Dispatchers.IO) { MimePart.parse(data).let { MailMessage(it, pgp.open(it)) } }
 
     // ------------------------------------------------------------- organización
 
@@ -546,6 +575,7 @@ class MailRepository(context: Context) {
     suspend fun send(
         a: Account, m: OutgoingMessage, replyTo: MailItem?, draft: DraftRef?, sign: Boolean, encrypt: Boolean,
     ) = withContext(Dispatchers.IO) {
+        if (offline) throw OfflineException()
         // Si falta una clave o una frase, se sabe acá, antes de conectarse.
         val entity = pgp.protect(m, sign, encrypt)
         val bytes = m.build(entity = entity)
@@ -664,12 +694,29 @@ class MailRepository(context: Context) {
             val (id, raw) = place
             val uids = group.map { it.row.uid }
             flagLocally(id, raw, uids, letter, on)
+            pendingFlags.add(id, raw, store.uidValidity(id, raw), uids, letter, on)
             worker(id)?.submit(first = true) { client ->
-                if (client.selected != raw) client.select(raw)
-                client.setFlag(uids, Flags.imap(letter), on)
+                sendFlags(id, client)
                 // Una sincronización en curso pudo traer la marca vieja.
                 flagLocally(id, raw, uids, letter, on)
             }
+        }
+    }
+
+    /** Las marcas que todavía no se mandaron, también las que se pusieron sin conexión. */
+    private fun sendFlags(id: String, client: ImapClient) {
+        for (c in pendingFlags.of(id)) {
+            // Si los UID cambiaron, ya no se sabe de qué mensajes eran.
+            if (c.uidValidity == store.uidValidity(id, c.raw)) {
+                try {
+                    if (client.selected != c.raw) client.select(c.raw)
+                    client.setFlag(c.uids, Flags.imap(c.letter), c.on)
+                } catch (e: ImapException) {
+                    // La carpeta o los mensajes ya no están.
+                    log.error(id, "IMAP", e.message.orEmpty())
+                }
+            }
+            pendingFlags.sent(id, c)
         }
     }
 

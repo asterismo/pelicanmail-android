@@ -20,6 +20,9 @@ import java.util.concurrent.TimeUnit
 /** Falta la contraseña: no se recordó, o el Keystore la perdió. */
 class NoPasswordException : IOException("No password")
 
+/** La persona eligió trabajar sin conexión. */
+class OfflineException : IOException("Working offline")
+
 /**
  * El hilo de una cuenta, con su única conexión IMAP. Los trabajos van en orden, salvo los
  * urgentes (abrir un mensaje), que entran entre tanda y tanda de la sincronización.
@@ -27,6 +30,7 @@ class NoPasswordException : IOException("No password")
 class AccountWorker(
     private val account: Account,
     private val password: () -> String?,
+    private val offline: () -> Boolean,
     private val log: NetLog,
     private val onState: (AccountState) -> Unit,
 ) {
@@ -158,6 +162,7 @@ class AccountWorker(
     }
 
     private fun connected() {
+        if (offline()) throw OfflineException()
         refused?.let { throw it }
         if (client != null) return
         onState(AccountState.Connecting)

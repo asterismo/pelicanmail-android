@@ -148,7 +148,13 @@ class MessageList(private val repo: MailRepository, private val scope: Coroutine
 }
 
 /** Un mensaje abierto. */
-class MessageView(private val repo: MailRepository, private val scope: CoroutineScope, item: MailItem) {
+class MessageView(
+    private val repo: MailRepository, private val scope: CoroutineScope, item: MailItem,
+    /** Los bytes, si no viene de ninguna carpeta. */
+    private val data: ByteArray? = null,
+) {
+    val loose: Boolean get() = data != null
+
     var item by mutableStateOf(item)
         private set
 
@@ -181,6 +187,7 @@ class MessageView(private val repo: MailRepository, private val scope: Coroutine
     }
 
     fun flag(letter: Char, on: Boolean) {
+        if (loose) return
         val before = item
         item = item.copy(row = item.row.copy(flags = Flags.with(item.row.flags, letter, on)))
         scope.launch { repo.setFlag(listOf(before), letter, on) }
@@ -191,9 +198,9 @@ class MessageView(private val repo: MailRepository, private val scope: Coroutine
         keys = repo.keys.value
         scope.launch {
             state = try {
-                val m = repo.open(item)
+                val m = if (data != null) repo.open(data) else repo.open(item)
                 if (m != null && !item.row.seen) flag('S', true)
-                if (m != null) withContext(Dispatchers.IO) { repo.addressBook.learn(m.headers.addresses("From"), repo.ownAddresses) }
+                if (m != null && !loose) withContext(Dispatchers.IO) { repo.addressBook.learn(m.headers.addresses("From"), repo.ownAddresses) }
                 if (m == null) State.Gone else State.Ready(m)
             } catch (e: CancellationException) {
                 throw e

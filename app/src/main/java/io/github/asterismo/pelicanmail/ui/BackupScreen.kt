@@ -125,7 +125,8 @@ class BackupForm(private val repo: MailRepository, private val scope: CoroutineS
             try {
                 val accounts = withContext(Dispatchers.IO) { resolver.openInputStream(from) ?: throw IOException("Could not open the file") }.use { input ->
                     var last = 0L
-                    repo.openBackup(input, passphrase) { files ->
+                    val size = runCatching { resolver.openAssetFileDescriptor(from, "r")?.use { it.length } }.getOrNull()?.coerceAtLeast(0) ?: 0
+                    repo.openBackup(input, passphrase, size) { files ->
                         ensureRunning()
                         val now = System.currentTimeMillis()
                         if (now - last > REFRESH_MS) {

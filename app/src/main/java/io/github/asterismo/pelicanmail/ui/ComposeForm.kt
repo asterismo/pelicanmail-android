@@ -208,7 +208,7 @@ class ComposeForm(
         private fun atEnd(s: String) = TextFieldValue(s, TextRange(s.length))
 
         /** Lee un archivo elegido o compartido. Nunca uno propio: otra app no puede hacernos mandar nuestros datos. */
-        private fun read(context: Context, uri: Uri): OutgoingFile? {
+        fun read(context: Context, uri: Uri): OutgoingFile? {
             if (uri.scheme != "content" || uri.authority.orEmpty().substringAfterLast('@').startsWith(context.packageName)) return null
             return try {
                 val resolver = context.contentResolver

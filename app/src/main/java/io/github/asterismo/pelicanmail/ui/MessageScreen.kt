@@ -82,8 +82,10 @@ fun MessageScreen(vm: MainViewModel, view: MessageView) {
                     Icon(painterResource(R.drawable.ic_reply), contentDescription = stringResource(R.string.reply))
                 }
             }
-            IconButton(onClick = { vm.delete(one) { vm.pop() } }) {
-                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete))
+            if (!view.loose) {
+                IconButton(onClick = { vm.delete(one) { vm.pop() } }) {
+                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete))
+                }
             }
             if (ready != null) {
                 OverflowMenu(
@@ -96,14 +98,16 @@ fun MessageScreen(vm: MainViewModel, view: MessageView) {
                         if (sender != null && vm.repo.addressBook.content.contact(sender.email) == null) {
                             add(R.string.contact_add_sender to { vm.ask = Ask.EditContact(null, sender) })
                         }
-                        add(R.string.mark_unread to {
-                            view.flag('S', false)
-                            vm.pop()
-                        })
-                        val important = 'F' in view.item.row.flags
-                        add((if (important) R.string.unmark_important else R.string.mark_important) to { view.flag('F', !important) })
-                        add(R.string.move_to to { vm.ask = Ask.PickFolder(one, move = true) { vm.pop() } })
-                        add(R.string.copy_to to { vm.ask = Ask.PickFolder(one, move = false) {} })
+                        if (!view.loose) {
+                            add(R.string.mark_unread to {
+                                view.flag('S', false)
+                                vm.pop()
+                            })
+                            val important = 'F' in view.item.row.flags
+                            add((if (important) R.string.unmark_important else R.string.mark_important) to { view.flag('F', !important) })
+                            add(R.string.move_to to { vm.ask = Ask.PickFolder(one, move = true) { vm.pop() } })
+                            add(R.string.copy_to to { vm.ask = Ask.PickFolder(one, move = false) {} })
+                        }
                         add((if (view.details) R.string.details_hide else R.string.details_show) to { view.details = !view.details })
                         // Un navegador pediría las imágenes remotas, y con eso podría salir algo de lo descifrado.
                         if (ready.html != null && !ready.encrypted) {
@@ -176,8 +180,8 @@ private fun Head(vm: MainViewModel, view: MessageView, m: MailMessage) {
                 FilterChip(!view.asHtml, { view.asHtml = false }, { Text(stringResource(R.string.view_text)) })
                 FilterChip(view.asHtml, { view.asHtml = true }, { Text(stringResource(R.string.view_html)) })
             }
-            if (view.asHtml && m.remoteContent) {
-                Text(stringResource(R.string.remote_blocked), style = MaterialTheme.typography.bodySmall)
+            if (view.asHtml && m.remoteContent > 0) {
+                Text(stringResource(R.string.remote_blocked, m.remoteContent), style = MaterialTheme.typography.bodySmall)
             }
         }
         if (m.attachments.isNotEmpty() && m.pgp?.error == null) Attachments(vm, view, m)
@@ -214,22 +218,25 @@ private fun Attachments(vm: MainViewModel, view: MessageView, m: MailMessage) {
     for (a in m.attachments) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
-                Modifier.weight(1f).clickable { scope.launch { Outside.open(context, a) } }.heightIn(min = 44.dp),
+                Modifier.weight(1f).clickable { if (Outside.isMessage(a.part)) vm.openLoose(a.part.bytes()) else scope.launch { Outside.open(context, a) } }.heightIn(min = 44.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(painterResource(R.drawable.ic_attach), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                 Text(Outside.name(a.part), Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(sizeText(a.size), style = MaterialTheme.typography.bodySmall)
             }
-            if (a.part.type == "application/pgp-keys" || Outside.name(a.part).endsWith(".asc", ignoreCase = true)) {
-                TextButton(onClick = { vm.importKeys { a.part.bytes() } }) { Text(stringResource(R.string.key_import_short)) }
-            }
-            TextButton(
-                onClick = {
-                    view.saving = a
-                    saveOne.launch(Outside.name(a.part))
+            OverflowMenu(
+                buildList {
+                    if (a.part.type == "application/pgp-keys" || Outside.name(a.part).endsWith(".asc", ignoreCase = true)) {
+                        add(R.string.key_import_short to { vm.importKeys { a.part.bytes() } })
+                    }
+                    add(R.string.save to {
+                        view.saving = a
+                        saveOne.launch(Outside.name(a.part))
+                    })
+                    add(R.string.share to { scope.launch { Outside.share(context, a) } })
                 },
-            ) { Text(stringResource(R.string.save)) }
+            )
         }
     }
     if (m.attachments.size > 1) {

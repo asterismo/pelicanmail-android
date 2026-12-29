@@ -84,6 +84,15 @@ class RecorridoTest {
         assertNull(secret.pgp!!.error)
         assertEquals(PgpSignature.Status.GOOD, secret.pgp!!.signature!!.status)
 
+        // Sin conexión se ve lo guardado, y las marcas esperan.
+        repo.setOffline(true)
+        assertEquals("hola\n.punto\nñandú\n", repo.open(inbox)!!.text)
+        assertNull(repo.check(a.id))
+        repo.setFlag(listOf(inbox), 'F', true)
+        repo.setOffline(false)
+        s.until("la sincronización") { repo.check(a.id) }
+        assertTrue("F" in repo.item(a.id, inbox.row.uid)!!.row.flags)
+
         // Carpetas y mudanzas.
         val folder = repo.folders().first { it.account == a.id && it.folder.raw == "INBOX" }.folder
         repo.folderOp(a.id) { it.create("Año", null, folder.delimiter) }

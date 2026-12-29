@@ -168,7 +168,8 @@ object Html {
         """(?:\b(?:src|background|poster|srcset)\s*+=\s*+["']?+\s*+|url\(\s*+["']?+\s*+)(?:https?:)?//""", RegexOption.IGNORE_CASE,
     )
 
-    fun hasRemoteContent(html: String): Boolean = REMOTE.containsMatchIn(html)
+    /** Cuántas cosas de afuera pide: imágenes, fondos y demás. */
+    fun remoteContent(html: String): Int = REMOTE.findAll(html).count()
 
     /** Con las imágenes incrustadas adentro, para abrirlo en el navegador. */
     fun standalone(message: MimePart): String =

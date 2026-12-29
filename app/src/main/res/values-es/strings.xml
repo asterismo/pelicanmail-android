@@ -109,7 +109,7 @@
     <string name="message_id">Identificador:</string>
     <string name="view_text">Texto</string>
     <string name="view_html">HTML</string>
-    <string name="remote_blocked">Las imágenes remotas están bloqueadas: cargarlas le avisaría al remitente que leíste el mensaje.</string>
+    <string name="remote_blocked">Contenido remoto bloqueado: %1$d. Cargarlo le avisaría al remitente que leíste el mensaje.</string>
     <string name="save">Guardar</string>
     <string name="save_all">Guardar todos</string>
     <string name="saved">Guardado</string>
@@ -297,4 +297,11 @@
     <string name="pref_check_text">Cada 15 minutos, con un aviso si llegó algo. Android puede demorarlo para ahorrar batería.</string>
     <string name="notifications_off">Las notificaciones de PelicanMail están desactivadas: no se avisa del correo nuevo.</string>
     <string name="notifications_settings">Abrir los ajustes</string>
+    <string name="share">Compartir</string>
+    <string name="offline">Sin conexión</string>
+    <string name="go_offline">Trabajar sin conexión</string>
+    <string name="go_online">Volver a conectarse</string>
+    <string name="error_offline">Estás trabajando sin conexión. Para conectarte, elegí «Volver a conectarse» en el menú de la pantalla de inicio.</string>
+    <string name="error_no_space">No hay lugar suficiente en el teléfono.</string>
+    <string name="open_failed">No se pudo abrir el archivo.</string>
 </resources>

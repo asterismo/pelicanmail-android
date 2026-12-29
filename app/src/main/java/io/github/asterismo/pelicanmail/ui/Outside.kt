@@ -6,6 +6,7 @@
 package io.github.asterismo.pelicanmail.ui
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -49,22 +50,35 @@ object Outside {
 
     suspend fun open(context: Context, a: MailMessage.Attachment) = lend(context, name(a.part), type(a.part)) { a.part.bytes() }
 
+    fun isMessage(part: MimePart): Boolean = part.type == "message/rfc822" || name(part).endsWith(".eml", ignoreCase = true)
+
+    suspend fun share(context: Context, a: MailMessage.Attachment) {
+        val uri = copy(context, name(a.part)) { a.part.bytes() } ?: return
+        val send = Intent(Intent.ACTION_SEND).setType(type(a.part)).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // El permiso de lectura viaja con el recorte.
+        send.clipData = ClipData.newRawUri(null, uri)
+        start(context, Intent.createChooser(send, null))
+    }
+
     /** El diseño completo. El navegador sí puede traer las imágenes de afuera. */
     suspend fun openInBrowser(context: Context, m: MailMessage) = lend(context, "mensaje.html", "text/html") {
         ("<!DOCTYPE html><meta charset=\"utf-8\">" + Html.standalone(m.part)).toByteArray()
     }
 
-    private suspend fun lend(context: Context, name: String, type: String, data: () -> ByteArray) {
-        val uri = try {
-            withContext(Dispatchers.IO) {
-                val dir = File(folder(context), System.nanoTime().toString()).apply { mkdirs() }
-                val file = File(dir, name)
-                file.writeBytes(data())
-                FileProvider.getUriForFile(context, context.packageName + ".archivos", file)
-            }
-        } catch (_: IOException) {
-            return toast(context, R.string.save_failed)
+    private suspend fun copy(context: Context, name: String, data: () -> ByteArray): Uri? = try {
+        withContext(Dispatchers.IO) {
+            val dir = File(folder(context), System.nanoTime().toString()).apply { mkdirs() }
+            val file = File(dir, name)
+            file.writeBytes(data())
+            FileProvider.getUriForFile(context, context.packageName + ".archivos", file)
         }
+    } catch (_: IOException) {
+        toast(context, R.string.save_failed)
+        null
+    }
+
+    private suspend fun lend(context: Context, name: String, type: String, data: () -> ByteArray) {
+        val uri = copy(context, name, data) ?: return
         start(context, Intent(Intent.ACTION_VIEW).setDataAndType(uri, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
     }
 

@@ -55,17 +55,17 @@ class ReadingTest {
         Html.toText("<a ".repeat(100_000))
         Html.toText("<a href=\"".repeat(50_000) + ">")
         Html.toText("<img src=\"data:" + "A".repeat(3_000_000) + "\">")
-        Html.hasRemoteContent("<!--".repeat(50_000))
-        Html.hasRemoteContent("src=" + " ".repeat(300_000))
+        Html.remoteContent("<!--".repeat(50_000))
+        Html.remoteContent("src=" + " ".repeat(300_000))
         assertTrue("Tardó demasiado", System.nanoTime() - t < 10_000_000_000)
     }
 
     @Test
     fun `detecta lo remoto y encierra el resto`() {
-        assertTrue(Html.hasRemoteContent("""<img alt=x src="https://example.org/pixel.gif">"""))
-        assertTrue(Html.hasRemoteContent("""<td background='//example.org/a.png'>"""))
-        assertTrue(Html.hasRemoteContent("""<p style="background:url(http://example.org/a.png)">"""))
-        assertFalse(Html.hasRemoteContent("""<a href="https://example.org">x</a><img src="cid:a@b">"""))
+        assertEquals(1, Html.remoteContent("""<img alt=x src="https://example.org/pixel.gif">"""))
+        assertEquals(1, Html.remoteContent("""<td background='//example.org/a.png'>"""))
+        assertEquals(1, Html.remoteContent("""<p style="background:url(http://example.org/a.png)">"""))
+        assertEquals(0, Html.remoteContent("""<a href="https://example.org">x</a><img src="cid:a@b">"""))
         val doc = Html.forView("<html><body>hola</body></html>")
         assertTrue(doc.indexOf("default-src 'none'") in 0 until doc.indexOf("hola"))
     }

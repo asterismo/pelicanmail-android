@@ -4,20 +4,33 @@ Cliente de correo libre y liviano para IMAP y SMTP. Es la versión Android de
 [PelicanMail de escritorio](https://github.com/asterismo/pelicanmail), con el estilo de
 [OtterNews para Android](https://github.com/asterismo/otternews-android).
 
-**Está en construcción.** Por ahora abre, muestra la pantalla de inicio y poco más: todavía
-no se pueden agregar cuentas.
+**Está por salir la 0.1.0.** Las funciones ya están; falta la prueba en teléfonos de verdad.
 
-## Qué va a tener la 0.1.0
+## Qué hace
 
 - Varias cuentas IMAP y SMTP, con copia local y «Todas las Entradas»
 - Filtro por asunto, remitente, destinatarios y contenido, con búsqueda en el servidor
 - Carpetas: crear, renombrar, borrar, vaciar, sacar de la Entrada y unir duplicadas
 - Texto plano o HTML, con las imágenes remotas bloqueadas, y adjuntos
-- Redactar, responder y reenviar, con libreta de direcciones
-- OpenPGP: firmar, cifrar, verificar y descifrar
+- Redactar, responder y reenviar, con libreta de direcciones y borradores en el servidor
+- OpenPGP sin otra app: firmar, cifrar, verificar y descifrar, con las claves en archivos `.asc`
 - Respaldo compatible con el de escritorio, en las dos direcciones
-- Aviso de correo nuevo, con una revisión cada 15 minutos
-- Siempre SSL/TLS o STARTTLS: nunca una conexión sin cifrar
+- Aviso de correo nuevo, con una revisión cada 15 minutos (Android puede demorarla)
+- Registro de conexiones, sin contraseñas ni contenido
+
+## Seguridad
+
+- Siempre SSL/TLS o STARTTLS: nunca una conexión sin cifrar. Las cuentas que llegan de un
+  respaldo sin cifrado quedan deshabilitadas hasta que elijas una conexión segura.
+- Se comprueba el nombre del servidor en el certificado. Uno no confiable se acepta a mano,
+  por su huella SHA-256.
+- Las contraseñas y las claves privadas de OpenPGP se guardan cifradas con el Keystore de
+  Android, y la copia automática del sistema está desactivada.
+- El HTML se muestra sin JavaScript y sin red.
+- Los borradores se guardan en el servidor sin cifrar, aunque el mensaje se vaya a cifrar.
+
+No pasa al teléfono lo que solo tiene sentido en el escritorio: las carpetas locales
+(Maildir y MH), POP3 y la vista en tres columnas.
 
 En inglés, español, portugués, francés, italiano y alemán. Desde Android 8.0.
 
@@ -43,7 +56,10 @@ sudo mail/src/test/dovecot/iniciar.sh /tmp/dovecot
 DOVECOT_DIR=/tmp/dovecot ./gradlew -p mail test
 ```
 
-Sin `DOVECOT_DIR` corren solo las demás.
+Sin `DOVECOT_DIR` corren solo las demás. Las de OpenPGP y las del respaldo usan `gpg` y `tar`.
+
+En GitHub, además, la app se prueba en un emulador contra ese Dovecot y un SMTP mínimo:
+agrega una cuenta, manda, recibe, cifra, respalda, restaura y abre todas las pantallas.
 
 ### Firma
 
@@ -59,10 +75,13 @@ secretos `KEYSTORE_BASE64` y `KEYSTORE_PASSWORD`):
 
 | Carpeta | Qué hay |
 | --- | --- |
-| `mail/` | protocolo, sin dependencias de Android (TLS, IMAP, SMTP, MIME y el registro de conexiones) |
+| `mail/` | protocolo, sin dependencias de Android (TLS, IMAP, SMTP, MIME, OpenPGP, respaldo y el registro de conexiones) |
 | `app/` | la app: pantallas en Jetpack Compose, tema y textos |
 | `.github/` | compilación, pruebas y anotación de errores |
 
 ## Licencia
+
+OpenPGP usa [PGPainless](https://pgpainless.org) (Apache 2.0) y
+[Bouncy Castle](https://www.bouncycastle.org) (MIT).
 
 GNU GPL v3 o posterior. Ver [LICENSE](LICENSE). Copyright © 2026 Santiago Roland Alvarez (@asterismo).

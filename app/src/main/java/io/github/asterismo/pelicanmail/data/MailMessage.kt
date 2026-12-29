@@ -16,7 +16,7 @@ class MailMessage(message: MimePart, val pgp: PgpResult? = null) {
     val headers = part.headers
     val html: String? = part.html()?.takeIf { it.isNotBlank() && pgp?.inlineText == null }
     val text: String = pgp?.inlineText ?: part.plainText()?.takeIf { it.isNotBlank() || html == null } ?: html?.let { Html.toText(it) }.orEmpty()
-    val remoteContent: Boolean = html != null && Html.hasRemoteContent(html)
+    val remoteContent: Int = html?.let { Html.remoteContent(it) } ?: 0
     val attachments: List<Attachment> = part.attachments().map { Attachment(it, it.bytes().size.toLong()) }
 
     val encrypted: Boolean get() = pgp?.encrypted == true

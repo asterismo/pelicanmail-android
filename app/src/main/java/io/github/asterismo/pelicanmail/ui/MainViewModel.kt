@@ -23,8 +23,11 @@ import io.github.asterismo.pelicanmail.R
 import io.github.asterismo.pelicanmail.data.FolderRow
 import io.github.asterismo.pelicanmail.data.MailItem
 import io.github.asterismo.pelicanmail.data.MailMessage
+import io.github.asterismo.pelicanmail.data.OfflineException
 import io.github.asterismo.pelicanmail.mail.Account
 import io.github.asterismo.pelicanmail.mail.Composition
+import io.github.asterismo.pelicanmail.mail.ImapMessage
+import io.github.asterismo.pelicanmail.mail.MessageRow
 import io.github.asterismo.pelicanmail.mail.PgpKey
 import io.github.asterismo.pelicanmail.mail.Special
 import kotlinx.coroutines.Dispatchers
@@ -144,7 +147,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (how == Answer.FORWARD) Composition.forward(m.part, m.text, a.signature, words)
                 else Composition.reply(m.part, m.text, how == Answer.REPLY_ALL, repo.ownAddresses, a.signature, words)
             }.copy(encrypt = m.encrypted) // Lo que vino cifrado no sale en claro sin querer.
-            push(Screen.Compose(ComposeForm(repo, viewModelScope, a.id, c, replyTo = view.item.takeIf { how != Answer.FORWARD })))
+            push(Screen.Compose(ComposeForm(repo, viewModelScope, a.id, c, replyTo = view.item.takeIf { how != Answer.FORWARD && !view.loose })))
         }
     }
 
@@ -202,6 +205,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             Intent.ACTION_SENDTO, Intent.ACTION_VIEW -> {
                 val uri = intent.dataString ?: return
+                if (intent.data?.scheme == "content") return openFile(intent.data!!)
                 if (a == null) return notice(getApplication<Application>().getString(R.string.no_account))
                 Composition.mailto(uri, a.signature)?.let { push(Screen.Compose(ComposeForm(repo, viewModelScope, a.id, it))) }
             }
@@ -239,9 +243,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Un mensaje que no está en ninguna carpeta: un adjunto, o un archivo .eml. */
+    fun openLoose(data: ByteArray) {
+        val m = ImapMessage(0, setOf("\\seen"), data.size.toLong(), System.currentTimeMillis(), null, data)
+        push(Screen.Message(MessageView(repo, viewModelScope, MailItem("", "", MessageRow.of(m, m.received, full = true)), data)))
+    }
+
+    private fun openFile(uri: Uri) {
+        val c = getApplication<Application>()
+        viewModelScope.launch {
+            val f = withContext(Dispatchers.IO) { ComposeForm.read(c, uri) }
+            if (f != null) openLoose(f.data) else notice(c.getString(R.string.open_failed))
+        }
+    }
+
     fun openMessage(item: MailItem) = push(Screen.Message(MessageView(repo, viewModelScope, item)))
 
-    fun refreshAll() = repo.accounts.value.filter { it.enabled }.forEach { repo.refresh(it.id) }
+    fun refreshAll() =
+        if (repo.prefs.reading.value.offline) notice(errorText(getApplication(), OfflineException())) else repo.accounts.value.filter { it.enabled }.forEach { repo.refresh(it.id) }
 
     fun moveAccount(id: String, by: Int) {
         viewModelScope.launch { repo.move(id, by) }

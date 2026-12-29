@@ -17,6 +17,8 @@ data class ReadingPrefs(
     val html: Boolean,
     /** Revisar el correo de fondo y avisar. */
     val check: Boolean = true,
+    /** No conectarse a ningún servidor hasta nuevo aviso. */
+    val offline: Boolean = false,
 )
 
 /** Las preferencias, con los nombres del pelicanmail.conf del escritorio. */
@@ -26,7 +28,7 @@ class Prefs(private val file: File) {
 
     private fun load(): ReadingPrefs {
         val kf = KeyFile.load(file)
-        return ReadingPrefs(kf.boolean(GROUP, "texto_plano") ?: false, kf.boolean(GROUP, "html") ?: false, kf.boolean(PHONE, "revisar") ?: true)
+        return ReadingPrefs(kf.boolean(GROUP, "texto_plano") ?: false, kf.boolean(GROUP, "html") ?: false, kf.boolean(PHONE, "revisar") ?: true, kf.boolean(PHONE, "sin_conexion") ?: false)
     }
 
     @Synchronized
@@ -50,6 +52,7 @@ class Prefs(private val file: File) {
         kf.set(GROUP, "texto_plano", p.mono)
         kf.set(GROUP, "html", p.html)
         kf.set(PHONE, "revisar", p.check)
+        kf.set(PHONE, "sin_conexion", p.offline)
         kf.save(file)
         _reading.value = p
     }
