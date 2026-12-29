@@ -59,7 +59,7 @@ secretos `KEYSTORE_BASE64` y `KEYSTORE_PASSWORD`):
 
 | Carpeta | Qué hay |
 | --- | --- |
-| `mail/` | protocolo, sin dependencias de Android (por ahora, el registro de conexiones) |
+| `mail/` | protocolo, sin dependencias de Android (TLS, IMAP, SMTP, MIME y el registro de conexiones) |
 | `app/` | la app: pantallas en Jetpack Compose, tema y textos |
 | `.github/` | compilación, pruebas y anotación de errores |
 
