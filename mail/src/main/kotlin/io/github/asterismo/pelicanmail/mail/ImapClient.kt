@@ -48,6 +48,8 @@ data class ImapMessage(
     val uid: Long,
     val flags: Set<String>,
     val size: Long,
+    /** Cuándo llegó al servidor, en milisegundos; 0 si no se pidió. */
+    val received: Long,
     /** Cuántos adjuntos tiene; null si no se pidió la estructura. */
     val attachments: Int?,
     /** Los encabezados, o el mensaje entero, según lo que se pidió. */
@@ -207,12 +209,16 @@ class ImapClient(
     // ---------------------------------------------------------------- mensajes
 
     /** Marcas y tamaño de todos los mensajes de la carpeta abierta. */
-    fun list(): List<ImapMessage> = fetch("1:*", "FLAGS RFC822.SIZE")
+    fun list(): List<ImapMessage> = fetch("1:*", "FLAGS RFC822.SIZE INTERNALDATE")
 
     /** Encabezados, tamaño y cantidad de adjuntos, sin marcar nada como leído. */
     fun headers(uids: Collection<Long>): List<ImapMessage> =
         if (uids.isEmpty()) emptyList()
         else fetch(uidSet(uids), "FLAGS RFC822.SIZE BODYSTRUCTURE BODY.PEEK[HEADER]")
+
+    /** Mensajes enteros, sin marcarlos como leídos. Todos juntos en memoria: conviene pedir de a pocos. */
+    fun messages(uids: Collection<Long>): List<ImapMessage> =
+        if (uids.isEmpty()) emptyList() else fetch(uidSet(uids), "FLAGS RFC822.SIZE BODY.PEEK[]")
 
     /** Un mensaje entero, sin marcarlo como leído; null si ya no está. */
     fun message(uid: Long): ByteArray? =
@@ -223,6 +229,7 @@ class ImapClient(
             var uid = 0L
             var flags = emptySet<String>()
             var size = 0L
+            var received = 0L
             var attachments: Int? = null
             var data: ByteArray? = null
             r.values.getOrNull(2)?.list().orEmpty().chunked(2).forEach { pair ->
@@ -232,11 +239,12 @@ class ImapClient(
                     key == "UID" -> uid = v.string()?.toLongOrNull() ?: 0
                     key == "FLAGS" -> flags = v.list().mapNotNull { it.string() }.toSet()
                     key == "RFC822.SIZE" -> size = v.string()?.toLongOrNull() ?: 0
+                    key == "INTERNALDATE" -> received = v.string()?.let { MimeDate.parse(it) } ?: 0
                     key == "BODYSTRUCTURE" -> attachments = countAttachments(v)
                     key.startsWith("BODY[") -> data = (v as? ImapValue.Text)?.bytes
                 }
             }
-            if (uid == 0L) null else ImapMessage(uid, flags, size, attachments, data)
+            if (uid == 0L) null else ImapMessage(uid, flags, size, received, attachments, data)
         }
 
     fun setFlag(uids: Collection<Long>, flag: String, on: Boolean) {
