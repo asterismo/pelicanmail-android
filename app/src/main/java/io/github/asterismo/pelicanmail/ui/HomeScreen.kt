@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -126,7 +127,10 @@ fun HomeScreen(vm: MainViewModel) {
                 EmptyState(stringResource(R.string.home_empty))
             } else {
                 // Lugar abajo para que el botón no tape la última cuenta.
-                LazyColumn(contentPadding = PaddingValues(12.dp, 12.dp, 12.dp, 88.dp), verticalArrangement = ListSpacing) {
+                val list = rememberLazyListState()
+                // Lo que se agrega arriba de lo que ya se ve queda fuera de la pantalla.
+                LaunchedEffect(invite) { if (invite && list.firstVisibleItemIndex <= 1) list.scrollToItem(0) }
+                LazyColumn(state = list, contentPadding = PaddingValues(12.dp, 12.dp, 12.dp, 88.dp), verticalArrangement = ListSpacing) {
                     if (invite && SUPPORT_URL.isNotEmpty()) item(key = "colaborar") { SupportInvite(vm) }
                     if (accounts.count { it.enabled } > 1) {
                         item(key = "todas") {
