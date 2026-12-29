@@ -27,9 +27,12 @@ fun PelicanMailApp(vm: MainViewModel) {
     ) {
         // Estado nuevo para cada pantalla de la pila.
         key(vm.stack.size) {
-            when (vm.stack.last()) {
+            when (val screen = vm.stack.last()) {
                 Screen.Home -> HomeScreen(vm)
                 Screen.About -> AboutScreen(vm)
+                Screen.Log -> LogScreen(vm)
+                is Screen.EditAccount -> AccountScreen(vm, screen.form)
+                is Screen.Folder -> FolderScreen(vm, screen)
             }
         }
     }

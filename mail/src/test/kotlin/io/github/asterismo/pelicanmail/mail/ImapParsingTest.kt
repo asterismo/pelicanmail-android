@@ -71,4 +71,16 @@ class ImapParsingTest {
         assertFalse(Tls.nameMatches("*.org", "example.org"))
         assertFalse(Tls.nameMatches("i*.example.org", "imap.example.org"))
     }
+
+    @Test
+    fun arbolDeCarpetas() {
+        fun f(raw: String, vararg a: String) = ImapFolder(raw, '/', a.toSet())
+        val tree = FolderTree.of(
+            listOf(f("Trabajo/2024/Marzo"), f("zeta"), f("Trash", "\\trash"), f("Trabajo"), f("Sent", "\\sent"), f("abeja"), f("INBOX"), f("INBOX/Sub")),
+        )
+        assertEquals(
+            listOf("INBOX" to 0, "INBOX/Sub" to 1, "Sent" to 0, "Trash" to 0, "abeja" to 0, "Trabajo" to 0, "Trabajo/2024/Marzo" to 1, "zeta" to 0),
+            tree.map { it.folder.raw to it.depth },
+        )
+    }
 }

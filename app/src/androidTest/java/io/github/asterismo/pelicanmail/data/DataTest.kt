@@ -1,0 +1,66 @@
+/*
+ * PelicanMail para Android
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+package io.github.asterismo.pelicanmail.data
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.asterismo.pelicanmail.mail.Address
+import io.github.asterismo.pelicanmail.mail.ImapFolder
+import io.github.asterismo.pelicanmail.mail.MessageRow
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/** Lo que solo se puede probar en un Android de verdad: SQLite y el Keystore. */
+@RunWith(AndroidJUnit4::class)
+class DataTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    private fun row(uid: Long, flags: String = "", date: Long = uid) = MessageRow(
+        uid, flags, 10, 1, false, date, Address("Ñandú", "n@example.org"), "b@example.org", "Asunto 📷", MessageRow.Crypto.SIGNED,
+    )
+
+    @Test
+    fun indice() {
+        Store(context, null).use { s ->
+            val inbox = ImapFolder("INBOX", '/', setOf("\\haschildren", "\\x"))
+            val other = ImapFolder("Otra", null, emptySet())
+            s.replaceFolders("a", listOf(inbox to 3, other to 0))
+            s.reset("a", "INBOX", 7)
+            s.put("a", "INBOX", listOf(row(1), row(2, "S"), row(3)))
+            s.put("b", "INBOX", listOf(row(1)))
+            assertEquals(7, s.uidValidity("a", "INBOX"))
+            assertEquals(listOf(row(3), row(2, "S")), s.messages("a", "INBOX", 2))
+            s.setFlags("a", "INBOX", mapOf(1L to "FS"))
+            s.remove("a", "INBOX", listOf(2L))
+            assertEquals(mapOf(1L to "FS", 3L to ""), s.known("a", "INBOX").mapValues { it.value.flags })
+            s.recount("a", "INBOX")
+            assertEquals(FolderRow("a", inbox, 1), s.folders().first { it.folder.raw == "INBOX" })
+            assertEquals(listOf("INBOX"), s.replaceFolders("a", listOf(other to 0)))
+            assertEquals(0, s.known("a", "INBOX").size)
+            assertEquals(0, s.uidValidity("a", "INBOX"))
+            assertEquals(1, s.known("b", "INBOX").size)
+        }
+    }
+
+    @Test
+    fun contrasenas() {
+        val f = File(context.cacheDir, "claves-prueba").apply { delete() }
+        val s = Secrets(f, "prueba")
+        s.put("cuenta-1", Secrets.INCOMING, "sécreta 📷")
+        assertEquals("sécreta 📷", Secrets(f, "prueba").get("cuenta-1", Secrets.INCOMING))
+        assertFalse("creta" in f.readText())
+        // Un valor movido a otra cuenta no se puede leer.
+        f.writeText(f.readText().replace("cuenta-1", "cuenta-2"))
+        assertNull(s.get("cuenta-2", Secrets.INCOMING))
+        s.remove("cuenta-2")
+        assertNull(s.get("cuenta-2", Secrets.INCOMING))
+        f.delete()
+    }
+}

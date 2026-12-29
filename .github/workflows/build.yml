@@ -54,7 +54,7 @@ jobs:
 
       - name: Compilar y revisar (lint)
         shell: bash
-        run: ./gradlew --no-daemon --console=plain :app:assembleDebug :app:lintDebug 2>&1 | tee app.log
+        run: ./gradlew --no-daemon --console=plain :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug 2>&1 | tee app.log
 
       # Sin los secretos cargados (o en un pull request ajeno) se arma sin firmar, solo para probar que R8 anda.
       - name: APK de publicación
@@ -92,13 +92,20 @@ jobs:
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
+        with:
+          name: pruebas
+          path: app/build/outputs/apk/androidTest/debug/*.apk
+          if-no-files-found: error
+          retention-days: 3
+
+      - uses: actions/upload-artifact@v4
         if: hashFiles('app/build/outputs/apk/release/app-release.apk') != ''
         with:
           name: PelicanMail
           path: app/build/outputs/apk/release/app-release.apk
 
   abre:
-    name: Abre en el emulador
+    name: En el emulador
     needs: app
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -108,6 +115,10 @@ jobs:
         with:
           name: PelicanMail-debug
           path: apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: pruebas
+          path: pruebas
       - name: Permitir KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
@@ -118,4 +129,4 @@ jobs:
           api-level: 35
           target: google_apis
           arch: x86_64
-          script: .github/scripts/abrir.sh apk/*.apk
+          script: .github/scripts/abrir.sh apk/*.apk pruebas/*.apk

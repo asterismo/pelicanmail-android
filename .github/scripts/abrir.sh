@@ -1,5 +1,6 @@
 #!/bin/bash
-# Instala el APK en el emulador, lo abre y comprueba que siga andando.
+# Uso: abrir.sh APK APK_DE_PRUEBAS
+# Instala la app en el emulador, la abre, comprueba que siga andando y corre las pruebas.
 set -eu
 PKG=io.github.asterismo.pelicanmail.debug
 adb install -r "$1"
@@ -16,5 +17,14 @@ fi
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null
 if ! adb shell cat /sdcard/ui.xml | grep -q PelicanMail; then
     echo "::error title=La pantalla de inicio no aparece::No se encontró el título en la pantalla."
+    exit 1
+fi
+
+adb install -r "$2"
+adb shell am instrument -w "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r' | tee pruebas.log
+if ! grep -q '^OK (' pruebas.log; then
+    msg=$(head -c 3000 pruebas.log)
+    msg=${msg//'%'/'%25'}
+    echo "::error title=Pruebas en el emulador::${msg//$'\n'/'%0A'}"
     exit 1
 fi
