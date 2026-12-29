@@ -24,6 +24,23 @@ abrir() {
     fi
 }
 
+# A veces el emulador termina de arrancar sin red, y sin red no hay servidor que probar.
+con_red() {
+    for _ in $(seq "$1"); do
+        if adb shell dumpsys connectivity | grep -q 'Active default network: [0-9]'; then return 0; fi
+        sleep 2
+    done
+    return 1
+}
+if ! con_red 30; then
+    adb shell svc wifi disable; adb shell svc data disable; sleep 2
+    adb shell svc wifi enable; adb shell svc data enable
+    if ! con_red 45; then
+        echo "::error title=El emulador no tiene red::No es un error de la app: hay que volver a correrlo."
+        exit 1
+    fi
+fi
+
 if [ -f firmado/app-release.apk ]; then
     abrir firmado/app-release.apk io.github.asterismo.pelicanmail
     adb uninstall io.github.asterismo.pelicanmail
