@@ -285,4 +285,13 @@
     <string name="backup_imported">Sicherung importiert. Falls sie keine Passwörter enthielt, gib sie beim Bearbeiten jedes Kontos ein.</string>
     <string name="error_not_backup">Die Datei ist keine PelicanMail-Sicherung oder sie ist beschädigt.</string>
     <string name="error_backup_passphrase">Falsche Passphrase, oder die Datei ist beschädigt.</string>
+    <plurals name="new_messages">
+        <item quantity="one">%d neue Nachricht</item>
+        <item quantity="other">%d neue Nachrichten</item>
+    </plurals>
+    <string name="new_mail">Neue E-Mails</string>
+    <string name="pref_check">Im Hintergrund nach neuen E-Mails sehen</string>
+    <string name="pref_check_text">Alle 15 Minuten, mit Benachrichtigung bei neuer Post. Android kann es verzögern, um Akku zu sparen.</string>
+    <string name="notifications_off">Benachrichtigungen für PelicanMail sind aus: Neue E-Mails werden nicht gemeldet.</string>
+    <string name="notifications_settings">Einstellungen öffnen</string>
 </resources>

@@ -16,6 +16,9 @@ class PelicanApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        thread { Outside.clean(this) }
+        thread {
+            Outside.clean(this)
+            CheckWorker.schedule(this, repo.prefs.reading.value.check)
+        }
     }
 }

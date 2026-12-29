@@ -286,4 +286,13 @@
     <string name="backup_imported">Backup imported. If it had no passwords, enter them by editing each account.</string>
     <string name="error_not_backup">The file is not a PelicanMail backup, or it is damaged.</string>
     <string name="error_backup_passphrase">Wrong passphrase, or the file is damaged.</string>
+    <plurals name="new_messages">
+        <item quantity="one">%d new message</item>
+        <item quantity="other">%d new messages</item>
+    </plurals>
+    <string name="new_mail">New mail</string>
+    <string name="pref_check">Check for new mail in the background</string>
+    <string name="pref_check_text">Every 15 minutes, with a notification if something new arrived. Android may delay it to save battery.</string>
+    <string name="notifications_off">Notifications are turned off for PelicanMail, so new mail is not announced.</string>
+    <string name="notifications_settings">Open settings</string>
 </resources>

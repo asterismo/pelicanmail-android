@@ -287,4 +287,14 @@
     <string name="backup_imported">Sauvegarde importée. Si elle ne contenait pas les mots de passe, saisissez-les en modifiant chaque compte.</string>
     <string name="error_not_backup">Le fichier n’est pas une sauvegarde PelicanMail, ou il est endommagé.</string>
     <string name="error_backup_passphrase">Phrase secrète incorrecte, ou fichier endommagé.</string>
+    <plurals name="new_messages">
+        <item quantity="one">%d nouveau message</item>
+        <item quantity="many">%d nouveaux messages</item>
+        <item quantity="other">%d nouveaux messages</item>
+    </plurals>
+    <string name="new_mail">Nouveau courrier</string>
+    <string name="pref_check">Relever le courrier en arrière-plan</string>
+    <string name="pref_check_text">Toutes les 15 minutes, avec une notification en cas de nouveauté. Android peut la retarder pour économiser la batterie.</string>
+    <string name="notifications_off">Les notifications de PelicanMail sont désactivées : le nouveau courrier n’est pas signalé.</string>
+    <string name="notifications_settings">Ouvrir les paramètres</string>
 </resources>

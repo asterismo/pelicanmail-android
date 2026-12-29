@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.asterismo.pelicanmail.CheckWorker
 import io.github.asterismo.pelicanmail.PelicanApp
 import io.github.asterismo.pelicanmail.R
 import io.github.asterismo.pelicanmail.data.FolderRow
@@ -192,6 +193,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun handle(intent: Intent) {
         val a = defaultAccount()
         when (intent.action) {
+            CheckWorker.OPEN -> {
+                val id = intent.getStringExtra(CheckWorker.ACCOUNT) ?: return
+                val uid = intent.getLongExtra(CheckWorker.UID, 0)
+                if (repo.accounts.value.none { it.id == id && it.enabled }) return
+                openFolder(id, "INBOX")
+                if (uid > 0) viewModelScope.launch { repo.item(id, uid)?.let { openMessage(it) } }
+            }
             Intent.ACTION_SENDTO, Intent.ACTION_VIEW -> {
                 val uri = intent.dataString ?: return
                 if (a == null) return notice(getApplication<Application>().getString(R.string.no_account))

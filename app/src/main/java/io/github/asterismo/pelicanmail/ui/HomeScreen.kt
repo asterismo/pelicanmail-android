@@ -34,6 +34,9 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import io.github.asterismo.pelicanmail.CheckWorker
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,6 +92,11 @@ fun HomeScreen(vm: MainViewModel) {
     val accounts by vm.repo.accounts.collectAsState()
     val states by vm.repo.states.collectAsState()
     val folders by vm.folders.collectAsState()
+    val context = LocalContext.current
+    val request = rememberNotificationRequest()
+    LaunchedEffect(accounts.isNotEmpty()) {
+        if (accounts.isNotEmpty() && !CheckWorker.allowed(context) && vm.repo.prefs.askNotificationsOnce()) request()
+    }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {

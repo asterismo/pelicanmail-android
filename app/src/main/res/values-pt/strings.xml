@@ -287,4 +287,14 @@
     <string name="backup_imported">Backup importado. Se não trazia senhas, digite-as editando cada conta.</string>
     <string name="error_not_backup">O arquivo não é um backup do PelicanMail ou está danificado.</string>
     <string name="error_backup_passphrase">Frase secreta errada, ou o arquivo está danificado.</string>
+    <plurals name="new_messages">
+        <item quantity="one">%d mensagem nova</item>
+        <item quantity="many">%d mensagens novas</item>
+        <item quantity="other">%d mensagens novas</item>
+    </plurals>
+    <string name="new_mail">E-mail novo</string>
+    <string name="pref_check">Verificar e-mails em segundo plano</string>
+    <string name="pref_check_text">A cada 15 minutos, com um aviso se algo chegou. O Android pode atrasar para economizar bateria.</string>
+    <string name="notifications_off">As notificações do PelicanMail estão desativadas: não há aviso de e-mail novo.</string>
+    <string name="notifications_settings">Abrir as configurações</string>
 </resources>

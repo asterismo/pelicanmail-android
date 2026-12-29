@@ -33,8 +33,15 @@ class MainActivity : ComponentActivity() {
         vm.handle(intent)
     }
 
+    override fun onStart() {
+        super.onStart()
+        vm.repo.visible(true)
+        CheckWorker.clear(this)
+    }
+
     override fun onStop() {
         super.onStop()
+        vm.repo.visible(false)
         vm.saveUnfinished()
     }
 }

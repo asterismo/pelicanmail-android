@@ -21,6 +21,7 @@ import io.github.asterismo.pelicanmail.mail.Keyring
 import io.github.asterismo.pelicanmail.mail.MailCache
 import io.github.asterismo.pelicanmail.mail.MimePart
 import io.github.asterismo.pelicanmail.mail.NetLog
+import io.github.asterismo.pelicanmail.mail.NewMail
 import io.github.asterismo.pelicanmail.mail.OutgoingMessage
 import io.github.asterismo.pelicanmail.mail.Pgp
 import io.github.asterismo.pelicanmail.mail.PgpKey
@@ -31,6 +32,7 @@ import io.github.asterismo.pelicanmail.mail.Special
 import io.github.asterismo.pelicanmail.mail.SyncPhase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
@@ -271,8 +273,12 @@ class MailRepository(context: Context) {
     }
 
     fun syncFolder(id: String, raw: String) {
-        val w = worker(id) ?: return
-        w.submit { client ->
+        startSync(id, raw)
+    }
+
+    private fun startSync(id: String, raw: String): Deferred<Unit>? {
+        val w = worker(id) ?: return null
+        return w.submit { client ->
             var last = 0L
             // La carpeta pudo borrarse o renombrarse mientras esto esperaba su turno.
             if (raw != "INBOX" && store.folders().none { it.account == id && it.folder.raw == raw }) return@submit
@@ -298,6 +304,43 @@ class MailRepository(context: Context) {
             changed()
         }
     }
+
+    /** Hasta dónde ya se vio o se avisó en la Entrada de cada cuenta. */
+    private val seen = NewMail(File(context.filesDir, "avisos"))
+
+    /** Con la app a la vista no se avisa: ya se está mirando. */
+    @Volatile
+    var visible = false
+        private set
+
+    fun visible(on: Boolean) {
+        visible = on
+        scope.launch { for (a in accounts.value) seen.reached(a.id, store.uidValidity(a.id, "INBOX"), store.known(a.id, "INBOX")) }
+    }
+
+    /** La revisión de fondo de una cuenta. Devuelve de qué hay que avisar; null si no se pudo revisar. */
+    suspend fun check(id: String): NewMail.Result? = withContext(Dispatchers.IO) {
+        try {
+            worker(id)?.submit { storeCopies(id, it) }
+            startSync(id, "INBOX")?.await() ?: return@withContext null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Sin conexión o rechazado: queda en el registro y en la pantalla de inicio.
+            return@withContext null
+        }
+        val known = store.known(id, "INBOX")
+        val validity = store.uidValidity(id, "INBOX")
+        if (visible) {
+            seen.reached(id, validity, known)
+            NewMail.Result(emptyList(), false)
+        } else {
+            seen.check(id, validity, known)
+        }
+    }
+
+    suspend fun item(id: String, uid: Long): MailItem? =
+        withContext(Dispatchers.IO) { store.message(id, "INBOX", uid)?.let { MailItem(id, "INBOX", it) } }
 
     private fun worker(id: String): AccountWorker? {
         val a = accounts.value.firstOrNull { it.id == id && it.enabled } ?: return null
@@ -369,6 +412,7 @@ class MailRepository(context: Context) {
         synchronized(session) { session.keys.removeAll { k -> old.any { k.startsWith("${it.id}/") } } }
         store.clear()
         pending.deleteRecursively()
+        seen.clear()
         val aside = File(dataDir.path + ".antes").apply { deleteRecursively() }
         dataDir.renameTo(aside)
         val from = File(staging, "config")
