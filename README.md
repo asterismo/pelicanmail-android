@@ -6,6 +6,15 @@ Cliente de correo libre y liviano para IMAP y SMTP. Es la versión Android de
 
 **Está por salir la 0.1.0.** Las funciones ya están; falta la prueba en teléfonos de verdad.
 
+## Descargar
+
+**[Descargar PelicanMail.apk](https://github.com/asterismo/pelicanmail-android/releases/download/ultima/PelicanMail.apk)**
+
+Es siempre la última compilación que pasó las pruebas, firmada; todavía no es una versión
+final. Se instala encima de la anterior sin perder nada. Android pide permiso la primera vez
+para instalar desde el navegador. De qué cambio salió y su SHA-256 están en
+[Última compilación](https://github.com/asterismo/pelicanmail-android/releases/tag/ultima).
+
 ## Qué hace
 
 - Varias cuentas IMAP y SMTP, con copia local y «Todas las Entradas»
@@ -42,7 +51,8 @@ Hace falta el JDK 17 y el SDK de Android (plataforma 35).
 ./gradlew assembleDebug        # app/build/outputs/apk/debug/
 ```
 
-GitHub Actions compila cada cambio y deja el APK en la corrida. El de depuración se instala
+GitHub Actions compila cada cambio y, si pasa todas las pruebas, publica el APK firmado en la
+dirección de arriba. El de depuración se instala
 al lado de la versión firmada, como otra app.
 
 ### Pruebas

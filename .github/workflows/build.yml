@@ -179,3 +179,23 @@ jobs:
         run: |
           tail -n 40 /tmp/smtp.log || true
           sudo tail -n 40 /tmp/dovecot/dovecot.log || true
+
+  publica:
+    name: Publicar el APK
+    needs: [mail, app, abre]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    # Solo este trabajo puede escribir en el repositorio.
+    permissions:
+      contents: write
+    concurrency: publicar
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: PelicanMail
+          path: firmado
+      - name: Reemplazar la última compilación
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/publicar.sh firmado/app-release.apk
