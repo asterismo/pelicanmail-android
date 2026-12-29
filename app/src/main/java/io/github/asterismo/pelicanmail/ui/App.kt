@@ -32,7 +32,9 @@ fun PelicanMailApp(vm: MainViewModel) {
                 Screen.About -> AboutScreen(vm)
                 Screen.Log -> LogScreen(vm)
                 is Screen.EditAccount -> AccountScreen(vm, screen.form)
-                is Screen.Folder -> FolderScreen(vm, screen)
+                is Screen.Folder -> FolderScreen(vm, screen.list)
+                is Screen.Message -> MessageScreen(vm, screen.view)
+                Screen.Preferences -> PreferencesScreen(vm)
             }
         }
     }

@@ -8,11 +8,12 @@ package io.github.asterismo.pelicanmail.data
 import android.content.Context
 import io.github.asterismo.pelicanmail.mail.Account
 import io.github.asterismo.pelicanmail.mail.AccountsFile
+import io.github.asterismo.pelicanmail.mail.Flags
 import io.github.asterismo.pelicanmail.mail.FolderSync
 import io.github.asterismo.pelicanmail.mail.ImapClient
 import io.github.asterismo.pelicanmail.mail.ImapFolder
 import io.github.asterismo.pelicanmail.mail.MailCache
-import io.github.asterismo.pelicanmail.mail.MessageRow
+import io.github.asterismo.pelicanmail.mail.MimePart
 import io.github.asterismo.pelicanmail.mail.NetLog
 import io.github.asterismo.pelicanmail.mail.ServerGuess
 import io.github.asterismo.pelicanmail.mail.Servers
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 
 /** En qué anda una cuenta, para la línea de abajo de su nombre. */
 sealed interface AccountState {
@@ -44,6 +46,7 @@ class MailRepository(context: Context) {
     private val store = Store(context)
     private val cache = MailCache(File(context.filesDir, "datos"))
     private val accountsFile = AccountsFile(File(config, "accounts.conf"))
+    val prefs = Prefs(File(config, "pelicanmail.conf"))
     private val secrets = Secrets(File(config, "claves"))
 
     /** Contraseñas que el usuario pidió no recordar: duran lo que dure la app abierta. */
@@ -218,8 +221,55 @@ class MailRepository(context: Context) {
 
     suspend fun folders(): List<FolderRow> = withContext(Dispatchers.IO) { store.folders() }
 
-    suspend fun messages(id: String, raw: String, limit: Int): List<MessageRow> =
-        withContext(Dispatchers.IO) { store.messages(id, raw, limit) }
+    suspend fun messages(accounts: List<String>, raw: String, limit: Int, match: (MailItem) -> Boolean): List<MailItem> =
+        withContext(Dispatchers.IO) { store.messages(accounts, raw, limit, match) }
+
+    /** Los mensajes de la carpeta que contienen ese texto, según el servidor. */
+    suspend fun search(id: String, raw: String, text: String): Set<Long> {
+        val w = worker(id) ?: return emptySet()
+        return w.submit(first = true) { client ->
+            if (client.selected != raw) client.select(raw)
+            client.searchText(text).toSet()
+        }.await()
+    }
+
+    /** El mensaje entero, de la copia local o del servidor; null si ya no existe. */
+    suspend fun open(item: MailItem): MailMessage? = withContext(Dispatchers.IO) {
+        read(item) ?: run {
+            val w = worker(item.account) ?: throw IOException("Account disabled")
+            val found = w.submit(first = true) { FolderSync(item.account, cache, store).fetch(it, item.raw, item.row.uid) }.await()
+            if (found) read(item) else null
+        }
+    }
+
+    private fun read(item: MailItem): MailMessage? =
+        cache.full(item.account, item.raw, item.row.uid, item.row.flags)?.let { MailMessage(MimePart.parse(it.readBytes())) }
+
+    /** Cambia una marca acá enseguida, y en el servidor apenas se pueda. */
+    suspend fun setFlag(items: List<MailItem>, letter: Char, on: Boolean) = withContext(Dispatchers.IO) {
+        for ((place, group) in items.groupBy { it.account to it.raw }) {
+            val (id, raw) = place
+            val uids = group.map { it.row.uid }
+            flagLocally(id, raw, uids, letter, on)
+            worker(id)?.submit(first = true) { client ->
+                if (client.selected != raw) client.select(raw)
+                client.setFlag(uids, Flags.imap(letter), on)
+                // Una sincronización en curso pudo traer la marca vieja.
+                flagLocally(id, raw, uids, letter, on)
+            }
+        }
+    }
+
+    private fun flagLocally(id: String, raw: String, uids: List<Long>, letter: Char, on: Boolean) {
+        val known = store.known(id, raw)
+        val new = uids.mapNotNull { uid -> known[uid]?.let { uid to Flags.with(it.flags, letter, on) } }
+            .filter { (uid, f) -> f != known.getValue(uid).flags }.toMap()
+        if (new.isEmpty()) return
+        new.forEach { (uid, f) -> cache.setFlags(id, raw, uid, known.getValue(uid).flags, f) }
+        store.setFlags(id, raw, new)
+        store.recount(id, raw)
+        changed()
+    }
 
     private companion object {
         const val TEST_TIMEOUT = 20_000

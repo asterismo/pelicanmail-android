@@ -7,8 +7,15 @@ package io.github.asterismo.pelicanmail
 
 import android.app.Application
 import io.github.asterismo.pelicanmail.data.MailRepository
+import io.github.asterismo.pelicanmail.ui.Outside
+import kotlin.concurrent.thread
 
 class PelicanApp : Application() {
     /** Uno solo para toda la app: las pantallas y la revisión de fondo comparten conexiones. */
     val repo: MailRepository by lazy { MailRepository(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        thread { Outside.clean(this) }
+    }
 }

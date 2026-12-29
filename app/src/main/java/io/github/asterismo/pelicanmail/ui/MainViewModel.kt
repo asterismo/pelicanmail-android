@@ -14,6 +14,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.asterismo.pelicanmail.PelicanApp
 import io.github.asterismo.pelicanmail.data.FolderRow
+import io.github.asterismo.pelicanmail.data.MailItem
 import io.github.asterismo.pelicanmail.mail.Account
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,7 +28,9 @@ sealed interface Screen {
     data object About : Screen
     data object Log : Screen
     data class EditAccount(val form: AccountForm) : Screen
-    data class Folder(val account: String, val raw: String) : Screen
+    data class Folder(val list: MessageList) : Screen
+    data class Message(val view: MessageView) : Screen
+    data object Preferences : Screen
 }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -61,10 +64,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun editAccount(a: Account) = push(Screen.EditAccount(AccountForm(repo, viewModelScope, a)))
 
-    fun openFolder(account: String, raw: String) {
-        push(Screen.Folder(account, raw))
-        repo.syncFolder(account, raw)
+    /** Sin cuenta, las Entradas de todas juntas. */
+    fun openFolder(account: String?, raw: String) {
+        push(Screen.Folder(MessageList(repo, viewModelScope, account, raw)))
+        if (account != null) repo.syncFolder(account, raw)
     }
+
+    fun openMessage(item: MailItem) = push(Screen.Message(MessageView(repo, viewModelScope, item)))
 
     fun refreshAll() = repo.accounts.value.filter { it.enabled }.forEach { repo.refresh(it.id) }
 

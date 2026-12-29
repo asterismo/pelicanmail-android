@@ -245,7 +245,7 @@ private fun PasswordField(value: String, onChange: (String) -> Unit, enabled: Bo
 }
 
 @Composable
-private fun Toggle(value: Boolean, onChange: (Boolean) -> Unit, label: Int, enabled: Boolean) {
+fun Toggle(value: Boolean, onChange: (Boolean) -> Unit, label: Int, enabled: Boolean = true) {
     Row(
         Modifier.fillMaxWidth().toggleable(value, enabled, Role.Switch, onChange),
         verticalAlignment = Alignment.CenterVertically,

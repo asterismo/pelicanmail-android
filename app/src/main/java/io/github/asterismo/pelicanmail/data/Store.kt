@@ -15,6 +15,9 @@ import io.github.asterismo.pelicanmail.mail.ImapFolder
 import io.github.asterismo.pelicanmail.mail.MessageIndex
 import io.github.asterismo.pelicanmail.mail.MessageRow
 
+/** Un mensaje de la lista, con la cuenta y la carpeta donde está. */
+data class MailItem(val account: String, val raw: String, val row: MessageRow)
+
 data class FolderRow(val account: String, val folder: ImapFolder, val unread: Int)
 
 /**
@@ -102,20 +105,34 @@ class Store(context: Context, name: String? = "pelicanmail.db") :
 
     // ---------------------------------------------------------------- mensajes
 
-    fun messages(account: String, raw: String, limit: Int): List<MessageRow> =
-        readableDatabase.rawQuery(
-            "SELECT * FROM message WHERE account = ? AND raw = ? ORDER BY date DESC, uid DESC LIMIT ?",
-            arrayOf(account, raw, limit.toString()),
+    /** Los más nuevos primero, hasta [limit] que cumplan. El filtro va acá porque SQLite no sabe de acentos. */
+    fun messages(accounts: List<String>, raw: String, limit: Int, match: (MailItem) -> Boolean = { true }): List<MailItem> {
+        if (accounts.isEmpty()) return emptyList()
+        val marks = accounts.joinToString(",") { "?" }
+        return readableDatabase.rawQuery(
+            "SELECT * FROM message WHERE account IN ($marks) AND raw = ? ORDER BY date DESC, uid DESC",
+            (accounts + raw).toTypedArray(),
         ).use { c ->
-            c.map {
-                MessageRow(
-                    uid = c.long("uid"), flags = c.str("flags"), size = c.long("size"), attachments = c.int("attachments"),
-                    full = c.int("full") == 1, date = c.long("date"), from = Address(c.str("from_name"), c.str("from_email")),
-                    recipients = c.str("recipients"), subject = c.str("subject"),
-                    crypto = runCatching { MessageRow.Crypto.valueOf(c.str("crypto")) }.getOrDefault(MessageRow.Crypto.NONE),
-                )
+            val out = ArrayList<MailItem>()
+            while (out.size < limit && c.moveToNext()) {
+                val item = MailItem(c.str("account"), raw, c.message())
+                if (match(item)) out += item
             }
+            out
         }
+    }
+
+    fun message(account: String, raw: String, uid: Long): MessageRow? =
+        readableDatabase.rawQuery(
+            "SELECT * FROM message WHERE account = ? AND raw = ? AND uid = ?", arrayOf(account, raw, uid.toString()),
+        ).use { c -> if (c.moveToFirst()) c.message() else null }
+
+    private fun Cursor.message() = MessageRow(
+        uid = long("uid"), flags = str("flags"), size = long("size"), attachments = int("attachments"),
+        full = int("full") == 1, date = long("date"), from = Address(str("from_name"), str("from_email")),
+        recipients = str("recipients"), subject = str("subject"),
+        crypto = runCatching { MessageRow.Crypto.valueOf(str("crypto")) }.getOrDefault(MessageRow.Crypto.NONE),
+    )
 
     override fun uidValidity(account: String, raw: String): Long =
         readableDatabase.rawQuery("SELECT uidvalidity FROM sync WHERE account = ? AND raw = ?", arrayOf(account, raw))

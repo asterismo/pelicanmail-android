@@ -101,7 +101,7 @@ class MimeTest {
                 --alt
                 Content-Type: text/html; charset=utf-8
 
-                <p>Mañana</p>
+                <p>Mañana<img src="cid:foto@x"></p>
                 --alt--
                 --r
                 Content-Type: image/png
@@ -121,7 +121,7 @@ class MimeTest {
         )
         assertEquals("Factura nº 3", m.headers.text("Subject"))
         assertEquals("Mañana", m.plainText())
-        assertEquals("<p>Mañana</p>", m.html())
+        assertEquals("<p>Mañana<img src=\"cid:foto@x\"></p>", m.html())
         assertEquals("año 2026.pdf", m.attachments().single().fileName)
         assertEquals("PDF", String(m.attachments().single().bytes()))
         assertEquals("image/png", m.inline("foto@x")?.type)

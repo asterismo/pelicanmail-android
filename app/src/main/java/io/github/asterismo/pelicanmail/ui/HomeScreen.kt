@@ -96,6 +96,7 @@ fun HomeScreen(vm: MainViewModel) {
                 }
                 OverflowMenu(
                     listOf(
+                        R.string.preferences to { vm.push(Screen.Preferences) },
                         R.string.log to { vm.push(Screen.Log) },
                         R.string.about to { vm.push(Screen.About) },
                     ),
@@ -106,6 +107,16 @@ fun HomeScreen(vm: MainViewModel) {
             } else {
                 // Lugar abajo para que el botón no tape la última cuenta.
                 LazyColumn(contentPadding = PaddingValues(12.dp, 12.dp, 12.dp, 88.dp), verticalArrangement = ListSpacing) {
+                    if (accounts.count { it.enabled } > 1) {
+                        item(key = "todas") {
+                            ClickCard(onClick = { vm.openFolder(null, "INBOX") }) {
+                                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(stringResource(R.string.all_inboxes), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                                    CountBadge(folders.orEmpty().filter { it.folder.raw == "INBOX" }.sumOf { it.unread })
+                                }
+                            }
+                        }
+                    }
                     items(accounts, key = { it.id }) { a ->
                         AccountCard(vm, a, accounts, states[a.id], folders.orEmpty().filter { it.account == a.id })
                     }

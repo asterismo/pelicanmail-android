@@ -157,7 +157,7 @@ class FolderSync(
 
     private fun store(raw: String, messages: List<ImapMessage>, received: Map<Long, Long>) {
         val rows = messages.filter { it.data != null }.map { m ->
-            val row = MessageRow.of(m, received[m.uid] ?: 0, full = true)
+            val row = MessageRow.of(m, received[m.uid] ?: m.received, full = true)
             cache.saveFull(account, raw, m.uid, row.flags, m.data!!)
             row
         }

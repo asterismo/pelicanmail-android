@@ -151,7 +151,8 @@ class ImapClient(
         return command("LIST \"\" \"*\"$special").filter { it.word(0) == "LIST" }.mapNotNull { r ->
             val raw = r.values.getOrNull(3)?.let { if (it is ImapValue.Atom) it.text else it.string() } ?: return@mapNotNull null
             ImapFolder(
-                raw = raw,
+                // El protocolo permite escribirla de cualquier forma; acá siempre es la misma.
+                raw = if (raw.equals("INBOX", ignoreCase = true)) "INBOX" else raw,
                 delimiter = r.values[2].string()?.firstOrNull(),
                 attributes = r.values[1].list().mapNotNull { it.string()?.lowercase() }.toSet(),
             )
@@ -218,7 +219,7 @@ class ImapClient(
 
     /** Mensajes enteros, sin marcarlos como leídos. Todos juntos en memoria: conviene pedir de a pocos. */
     fun messages(uids: Collection<Long>): List<ImapMessage> =
-        if (uids.isEmpty()) emptyList() else fetch(uidSet(uids), "FLAGS RFC822.SIZE BODY.PEEK[]")
+        if (uids.isEmpty()) emptyList() else fetch(uidSet(uids), "FLAGS RFC822.SIZE INTERNALDATE BODY.PEEK[]")
 
     /** Un mensaje entero, sin marcarlo como leído; null si ya no está. */
     fun message(uid: Long): ByteArray? =

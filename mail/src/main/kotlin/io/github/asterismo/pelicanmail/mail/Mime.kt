@@ -143,8 +143,15 @@ class MimePart(
             .takeIf { it.isNotEmpty() }?.joinToString("\n")
 
     /** Lo que se muestra como adjunto; las firmas PGP no. */
-    fun attachments(): List<MimePart> =
-        walk().filter { it.isAttachment && it.type != "application/pgp-signature" && it.type != "application/pgp-encrypted" }.toList()
+    fun attachments(): List<MimePart> {
+        val loose = walk().filter { !it.isAttachment && !it.isMultipart && !it.type.startsWith("text/") }.toList()
+        val html = if (loose.isEmpty()) "" else html().orEmpty()
+        // Una imagen incrustada que el HTML no usa no se vería en ningún lado: va como adjunto.
+        val unseen = loose.filter { "cid:${it.contentId}" !in html }.toSet()
+        return walk().filter {
+            (it.isAttachment || it in unseen) && it.type != "application/pgp-signature" && it.type != "application/pgp-encrypted"
+        }.toList()
+    }
 
     /** La imagen que el HTML pide como «cid:…». */
     fun inline(cid: String): MimePart? = walk().firstOrNull { it.contentId == cid }
