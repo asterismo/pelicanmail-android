@@ -81,9 +81,13 @@ jobs:
             echo "::notice title=APK firmado::Clave $clave, certificado SHA-256 $huella"
           fi
 
+      - name: Versión reducida, para probarla en el emulador
+        shell: bash
+        run: ./gradlew --no-daemon --console=plain -PprobarReducida :app:assembleReducida :app:assembleReducidaAndroidTest 2>&1 | tee reducida.log
+
       - name: Anotar los errores
         if: failure()
-        run: python3 .github/scripts/anotar.py app.log release.log
+        run: python3 .github/scripts/anotar.py app.log release.log reducida.log
 
       - uses: actions/upload-artifact@v4
         with:
@@ -99,26 +103,57 @@ jobs:
           retention-days: 3
 
       - uses: actions/upload-artifact@v4
+        with:
+          name: reducida
+          path: app/build/outputs/apk/reducida/*.apk
+          if-no-files-found: error
+          retention-days: 3
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pruebas-reducida
+          path: app/build/outputs/apk/androidTest/reducida/*.apk
+          if-no-files-found: error
+          retention-days: 3
+
+      - uses: actions/upload-artifact@v4
         if: hashFiles('app/build/outputs/apk/release/app-release.apk') != ''
         with:
           name: PelicanMail
           path: app/build/outputs/apk/release/app-release.apk
 
   abre:
-    name: En el emulador
+    name: En el emulador (${{ matrix.version }})
     needs: app
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: desarrollo
+            apk: PelicanMail-debug
+            pruebas: pruebas
+          - version: reducida
+            apk: reducida
+            pruebas: pruebas-reducida
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: PelicanMail-debug
+          name: ${{ matrix.apk }}
           path: apk
       - uses: actions/download-artifact@v4
         with:
-          name: pruebas
+          name: ${{ matrix.pruebas }}
           path: pruebas
+      # La firmada, tal cual se publica: se instala y tiene que abrir. En un pull request ajeno no está.
+      - uses: actions/download-artifact@v4
+        if: matrix.version == 'reducida'
+        continue-on-error: true
+        with:
+          name: PelicanMail
+          path: firmado
       - name: Permitir KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
