@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="back">Indietro</string>
+    <string name="about">Informazioni su PelicanMail</string>
+    <string name="version">Versione %1$s</string>
+    <string name="home_empty">Non ci sono ancora account.\nQuesta prima versione non permette di aggiungerli; arriveranno nella prossima.</string>
+    <string name="about_text">Un client di posta leggero per IMAP e SMTP, la versione Android di PelicanMail per computer.</string>
+    <string name="about_license">Software libero con licenza GNU GPL, versione 3 o successiva. Fornito senza garanzia.\n© 2026 Santiago Roland Alvarez</string>
+    <string name="source_code">Codice sorgente</string>
+</resources>

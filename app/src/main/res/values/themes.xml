@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Compose dibuja todo; esto es solo la ventana antes del primer cuadro. -->
+    <style name="Theme.PelicanMail" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/background</item>
+    </style>
+    <color name="background">#F8F9FE</color>
+    <color name="ic_launcher_background">#D6E2FA</color>
+</resources>
