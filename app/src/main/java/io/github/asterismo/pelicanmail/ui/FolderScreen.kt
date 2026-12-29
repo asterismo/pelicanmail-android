@@ -22,10 +22,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -45,9 +47,8 @@ fun FolderScreen(vm: MainViewModel, screen: Screen.Folder) {
     val states by vm.repo.states.collectAsState()
     val changes by vm.repo.changes.collectAsState()
     val all by vm.folders.collectAsState()
-    val rows by produceState<List<MessageRow>?>(null, changes) {
-        value = vm.repo.messages(screen.account, screen.raw, MAX_ROWS)
-    }
+    var rows by remember { mutableStateOf<List<MessageRow>?>(null) }
+    LaunchedEffect(changes) { rows = vm.repo.messages(screen.account, screen.raw, MAX_ROWS) }
     val mine = remember(all) { all.orEmpty().filter { it.account == screen.account }.map { it.folder } }
     val folder = mine.firstOrNull { it.raw == screen.raw }
     // En Enviados y Borradores importa a quién, no quién.
