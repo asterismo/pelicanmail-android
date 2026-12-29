@@ -41,6 +41,10 @@ class AddressBook(private val dir: File) {
     var content = load()
         private set
 
+    fun reload() {
+        content = load()
+    }
+
     private fun load(): Content {
         val kf = KeyFile.load(bookFile)
         val contacts = kf.groupNames.filter { it.startsWith("contacto") }

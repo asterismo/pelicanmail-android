@@ -241,8 +241,8 @@ private fun signatureText(s: PgpSignature): String = when (s.status) {
 // ---------------------------------------------------------------------- diálogos
 
 @Composable
-private fun PassphraseField(value: String, onChange: (String) -> Unit, label: Int, error: String? = null) = OutlinedTextField(
-    value, onChange, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(label)) },
+fun PassphraseField(value: String, onChange: (String) -> Unit, label: Int, error: String? = null, enabled: Boolean = true) = OutlinedTextField(
+    value, onChange, Modifier.fillMaxWidth(), enabled = enabled, singleLine = true, label = { Text(stringResource(label)) },
     visualTransformation = PasswordVisualTransformation(),
     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
     isError = error != null, supportingText = error?.let { { Text(it) } },

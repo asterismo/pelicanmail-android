@@ -51,6 +51,7 @@ sealed interface Screen {
     data class Contacts(val pick: ComposeForm?) : Screen
     data object Preferences : Screen
     data object Keys : Screen
+    data class BackupAll(val form: BackupForm) : Screen
 }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -112,6 +113,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun saveUnfinished() {
         val open = stack.filterIsInstance<Screen.Compose>().map { it.form.snapshot() }
         thread { ComposeForm.save(unfinishedDir, open) }
+    }
+
+    fun backup() = push(Screen.BackupAll(BackupForm(repo, viewModelScope)))
+
+    /** Después de importar, lo que había abierto ya no existe. */
+    fun home() {
+        while (stack.size > 1) stack.removeAt(stack.size - 1)
+        saveUnfinished()
     }
 
     private fun defaultAccount(preferred: String? = null): Account? {

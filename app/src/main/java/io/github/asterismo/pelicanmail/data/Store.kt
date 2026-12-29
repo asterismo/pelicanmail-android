@@ -97,6 +97,12 @@ class Store(context: Context, name: String? = "pelicanmail.db") :
         )
     }
 
+    fun clear() {
+        writableDatabase.transaction {
+            for (t in listOf("folder", "sync", "message")) delete(t, null, null)
+        }
+    }
+
     fun removeAccount(account: String) {
         writableDatabase.transaction {
             for (t in listOf("folder", "sync", "message")) delete(t, "account = ?", arrayOf(account))

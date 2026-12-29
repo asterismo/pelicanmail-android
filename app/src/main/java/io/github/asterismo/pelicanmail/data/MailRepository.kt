@@ -9,6 +9,7 @@ import android.content.Context
 import io.github.asterismo.pelicanmail.mail.Account
 import io.github.asterismo.pelicanmail.mail.AccountsFile
 import io.github.asterismo.pelicanmail.mail.AddressBook
+import io.github.asterismo.pelicanmail.mail.Backup
 import io.github.asterismo.pelicanmail.mail.Flags
 import io.github.asterismo.pelicanmail.mail.FolderOps
 import io.github.asterismo.pelicanmail.mail.FolderSync
@@ -42,6 +43,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /** En qué anda una cuenta, para la línea de abajo de su nombre. */
 sealed interface AccountState {
@@ -66,8 +72,13 @@ class MailRepository(context: Context) {
 
     private val config = File(context.filesDir, "config")
     private val store = Store(context)
-    private val cache = MailCache(File(context.filesDir, "datos"))
-    val addressBook = AddressBook(File(context.filesDir, "datos"))
+
+    /** Si importar un respaldo quedó cortado justo al cambiar de carpeta, vuelve la de antes. */
+    private val dataDir = File(context.filesDir, "datos").also { d ->
+        File(d.path + ".antes").let { if (it.isDirectory && !d.exists()) it.renameTo(d) }
+    }
+    private val cache = MailCache(dataDir)
+    val addressBook = AddressBook(dataDir)
 
     /** Copias de mensajes ya enviados que todavía no llegaron a la carpeta Enviados. */
     private val pending = File(context.filesDir, "pendientes")
@@ -306,6 +317,85 @@ class MailRepository(context: Context) {
     private fun state(id: String, s: AccountState) = _states.update { it + (id to s) }
 
     private fun changed() = _changes.update { it + 1 }
+
+    // --------------------------------------------------------------- respaldo
+
+    private val staging = File(context.filesDir, "importar")
+
+    /** Escribe todo en [out]. Con [withSecrets] van las contraseñas y las claves privadas: ahí la frase es obligatoria. */
+    suspend fun exportBackup(
+        out: OutputStream, messages: Boolean, withSecrets: Boolean, passphrase: String?, progress: (Int, Int) -> Unit,
+    ) = withContext(Dispatchers.IO) {
+        require(!withSecrets || !passphrase.isNullOrEmpty())
+        val list = accounts.value
+        val files = LinkedHashMap<String, ByteArray>()
+        for (name in listOf("accounts.conf", "pelicanmail.conf")) File(config, name).takeIf { it.isFile }?.let { files[name] = it.readBytes() }
+        if (withSecrets) {
+            val kf = KeyFile()
+            for (a in list) for (kind in listOf(Secrets.INCOMING, Secrets.OUTGOING)) secrets.get(a.id, kind)?.let { kf.set(a.id, kind, it) }
+            files[Backup.PASSWORDS] = kf.toString().toByteArray()
+        }
+        keyring.backup(withSecrets).forEach { (name, data) -> files["${Backup.KEYS}/$name"] = data }
+        val folders = store.folders().groupBy { it.account }.mapValues { (_, f) -> f.map { it.folder to it.unread } }
+        val date = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date())
+        Backup(dataDir).export(
+            out, files, list.associate { it.id to folders[it.id].orEmpty() }, store.takeIf { messages },
+            Backup.readme(date, withSecrets, messages, passphrase != null), passphrase, progress,
+        )
+    }
+
+    /** Abre un respaldo aparte, sin tocar nada todavía. Devuelve sus cuentas. */
+    suspend fun openBackup(input: InputStream, passphrase: String?, progress: (Int) -> Unit): List<Account> = withContext(Dispatchers.IO) {
+        staging.deleteRecursively()
+        try {
+            Backup.open(input, staging, passphrase, progress)
+            AccountsFile(File(staging, "config/accounts.conf")).load()
+        } catch (e: Exception) {
+            staging.deleteRecursively()
+            throw e
+        }
+    }
+
+    fun forgetBackup() {
+        scope.launch { staging.deleteRecursively() }
+    }
+
+    /** Pone lo que abrió [openBackup] en lugar de lo que hay. Las claves OpenPGP se suman. */
+    suspend fun applyBackup() = withContext(Dispatchers.IO + NonCancellable) {
+        val old = accounts.value
+        _accounts.value = emptyList()
+        synchronized(workers) { workers.values.toList().also { workers.clear() } }.onEach { it.stop() }.forEach { it.join() }
+        for (a in old) secrets.remove(a.id)
+        synchronized(session) { session.keys.removeAll { k -> old.any { k.startsWith("${it.id}/") } } }
+        store.clear()
+        pending.deleteRecursively()
+        val aside = File(dataDir.path + ".antes").apply { deleteRecursively() }
+        dataDir.renameTo(aside)
+        val from = File(staging, "config")
+        if (!File(staging, "datos").renameTo(dataDir)) dataDir.mkdirs()
+        aside.deleteRecursively()
+        config.mkdirs()
+        for (name in listOf("accounts.conf", "pelicanmail.conf")) {
+            val f = File(from, name)
+            if (f.isFile) KeyFile.writeAtomic(File(config, name), f.readBytes()) else File(config, name).delete()
+        }
+        val new = accountsFile.load()
+        val passwords = KeyFile.load(File(from, Backup.PASSWORDS))
+        val backup = Backup(dataDir)
+        for (a in new) {
+            for (kind in listOf(Secrets.INCOMING, Secrets.OUTGOING)) secrets.put(a.id, kind, passwords.string(a.id, kind))
+            store.replaceFolders(a.id, backup.folders(a.id))
+            backup.rebuild(a.id, store)
+        }
+        withKeys { it.restore(File(from, Backup.KEYS)) }
+        staging.deleteRecursively()
+        prefs.reload()
+        addressBook.reload()
+        _states.value = emptyMap()
+        _accounts.value = new
+        changed()
+        syncAll()
+    }
 
     // ----------------------------------------------------------------- lectura
 

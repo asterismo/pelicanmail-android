@@ -28,6 +28,11 @@ class Prefs(private val file: File) {
     }
 
     @Synchronized
+    fun reload() {
+        _reading.value = load()
+    }
+
+    @Synchronized
     fun set(p: ReadingPrefs) {
         val kf = KeyFile.load(file)
         kf.set(GROUP, "texto_plano", p.mono)

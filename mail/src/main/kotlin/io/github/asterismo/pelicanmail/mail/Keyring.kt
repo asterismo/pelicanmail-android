@@ -52,7 +52,7 @@ class Keyring(
     private val unseal: (ByteArray) -> ByteArray = { it },
 ) {
     private val api = PGPainless.getInstance()
-    private val stateFile = File(dir, "verificadas")
+    private val stateFile = File(dir, VERIFIED)
     private var certs: MutableMap<String, OpenPGPCertificate> = LinkedHashMap()
 
     init {
@@ -159,6 +159,32 @@ class Keyring(
         api.toAsciiArmor(if (c is OpenPGPKey) c.toCertificate() else c)
     }
 
+    /**
+     * Los archivos para el respaldo: las públicas, cuáles están verificadas y, con [withSecrets],
+     * las privadas, que siguen protegidas por su frase si tienen.
+     */
+    @Synchronized
+    fun backup(withSecrets: Boolean): Map<String, ByteArray> = buildMap {
+        for ((fpr, c) in certs) {
+            val text = if (withSecrets && c.isSecretKey) exportSecret(fpr) else export(fpr)
+            put("$fpr.asc", text.orEmpty().toByteArray())
+        }
+        if (certs.isNotEmpty()) put(VERIFIED, verified().sorted().joinToString("") { "$it\n" }.toByteArray())
+    }
+
+    /** Suma lo de un respaldo a lo que hay: una clave privada nunca se pierde por importar. */
+    @Synchronized
+    fun restore(from: File) {
+        for (f in from.listFiles().orEmpty().filter { it.name.endsWith(".asc") }) {
+            try {
+                import(f.readBytes())
+            } catch (_: IOException) {
+                // Una clave rota no impide restaurar lo demás.
+            }
+        }
+        File(from, VERIFIED).takeIf { it.isFile }?.readLines()?.filter { it in certs }?.forEach { setVerified(it, true) }
+    }
+
     /** La clave entera, con la parte privada como está guardada: protegida por su frase, si tiene. */
     @Synchronized
     fun exportSecret(fingerprint: String): String? = secret(fingerprint)?.let { api.toAsciiArmor(it) }
@@ -223,6 +249,7 @@ class Keyring(
     }
 
     companion object {
+        private const val VERIFIED = "verificadas"
         private const val PUBLIC = ".pub"
         private const val SECRET = ".priv"
         private val FOREVER = Date(253_402_300_000_000).time
