@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
+import io.github.asterismo.pelicanmail.ui.SUPPORT_URL
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
@@ -77,6 +78,17 @@ class PantallasTest {
         )) {
             menu(entry)
             wait(s(shows))
+            back()
+            wait(a.name)
+        }
+        if (SUPPORT_URL.isNotEmpty()) {
+            val today = java.time.LocalDate.now().toEpochDay()
+            for (day in 1L..15L) repo.usage.opened(today + day)
+            wait(s(R.string.support_invite))
+            tap(s(R.string.support_not_now))
+            rule.waitUntilDoesNotExist(hasText(s(R.string.support_invite)), 10_000)
+            menu(R.string.support)
+            wait(s(R.string.support_paypal))
             back()
             wait(a.name)
         }

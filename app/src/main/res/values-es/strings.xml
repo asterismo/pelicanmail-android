@@ -304,4 +304,10 @@
     <string name="error_offline">Estás trabajando sin conexión. Para conectarte, elegí «Volver a conectarse» en el menú de la pantalla de inicio.</string>
     <string name="error_no_space">No hay lugar suficiente en el teléfono.</string>
     <string name="open_failed">No se pudo abrir el archivo.</string>
+    <string name="support">Colaborar</string>
+    <string name="support_text">PelicanMail es software libre, sin publicidad ni seguimiento. Si te sirve, podés colaborar con su desarrollo.</string>
+    <string name="support_optional">Es voluntario: la app funciona igual sin colaborar.</string>
+    <string name="support_paypal">Colaborar con PayPal</string>
+    <string name="support_invite">¿Te sirve PelicanMail? Es libre y sin publicidad. Si querés, podés colaborar con su desarrollo.</string>
+    <string name="support_not_now">Ahora no</string>
 </resources>

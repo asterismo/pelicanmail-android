@@ -304,4 +304,10 @@
     <string name="error_offline">Stai lavorando offline. Per connetterti, scegli «Torna online» nel menu della schermata iniziale.</string>
     <string name="error_no_space">Non c’è abbastanza spazio libero sul telefono.</string>
     <string name="open_failed">Impossibile aprire il file.</string>
+    <string name="support">Contribuisci</string>
+    <string name="support_text">PelicanMail è software libero, senza pubblicità né tracciamento. Se ti è utile, puoi contribuire al suo sviluppo.</string>
+    <string name="support_optional">È facoltativo: l’app funziona allo stesso modo anche senza contributo.</string>
+    <string name="support_paypal">Contribuisci con PayPal</string>
+    <string name="support_invite">PelicanMail ti è utile? È libero e senza pubblicità. Se vuoi, puoi contribuire al suo sviluppo.</string>
+    <string name="support_not_now">Non ora</string>
 </resources>

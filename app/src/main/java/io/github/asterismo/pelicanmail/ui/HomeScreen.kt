@@ -95,6 +95,7 @@ fun HomeScreen(vm: MainViewModel) {
     val context = LocalContext.current
     val request = rememberNotificationRequest()
     val prefs by vm.repo.prefs.reading.collectAsState()
+    val invite by vm.repo.usage.invite.collectAsState()
     LaunchedEffect(accounts.isNotEmpty()) {
         if (accounts.isNotEmpty() && !CheckWorker.allowed(context) && vm.repo.prefs.askNotificationsOnce()) request()
     }
@@ -108,7 +109,7 @@ fun HomeScreen(vm: MainViewModel) {
                     }
                 }
                 OverflowMenu(
-                    listOf(
+                    listOfNotNull<MenuEntry>(
                         R.string.account_add to { vm.addAccount() },
                         R.string.address_book to { vm.push(Screen.Contacts(null)) },
                         R.string.keys to { vm.push(Screen.Keys) },
@@ -116,6 +117,7 @@ fun HomeScreen(vm: MainViewModel) {
                         (if (prefs.offline) R.string.go_online else R.string.go_offline) to { vm.repo.setOffline(!prefs.offline) },
                         R.string.backup to { vm.backup() },
                         R.string.log to { vm.push(Screen.Log) },
+                        (R.string.support to { vm.push(Screen.Support) }).takeIf { SUPPORT_URL.isNotEmpty() },
                         R.string.about to { vm.push(Screen.About) },
                     ),
                 )
@@ -125,6 +127,7 @@ fun HomeScreen(vm: MainViewModel) {
             } else {
                 // Lugar abajo para que el botón no tape la última cuenta.
                 LazyColumn(contentPadding = PaddingValues(12.dp, 12.dp, 12.dp, 88.dp), verticalArrangement = ListSpacing) {
+                    if (invite && SUPPORT_URL.isNotEmpty()) item(key = "colaborar") { SupportInvite(vm) }
                     if (accounts.count { it.enabled } > 1) {
                         item(key = "todas") {
                             ClickCard(onClick = { vm.openFolder(null, "INBOX") }) {

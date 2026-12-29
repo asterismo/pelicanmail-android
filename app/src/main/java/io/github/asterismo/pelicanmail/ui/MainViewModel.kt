@@ -47,6 +47,7 @@ import kotlin.concurrent.thread
 sealed interface Screen {
     data object Home : Screen
     data object About : Screen
+    data object Support : Screen
     data object Log : Screen
     data class EditAccount(val form: AccountForm) : Screen
     data class Folder(val list: MessageList) : Screen

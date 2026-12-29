@@ -90,6 +90,7 @@ class MailRepository(context: Context) {
     private val pendingFlags = PendingFlags(File(pending, "marcas"))
     private val accountsFile = AccountsFile(File(config, "accounts.conf"))
     val prefs = Prefs(File(config, "pelicanmail.conf"))
+    val usage = Usage(File(config, "uso.conf"))
     private val secrets = Secrets(File(config, "claves"))
 
     /** Contraseñas que el usuario pidió no recordar: duran lo que dure la app abierta. */

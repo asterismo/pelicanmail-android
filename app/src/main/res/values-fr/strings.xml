@@ -304,4 +304,10 @@
     <string name="error_offline">Vous travaillez hors connexion. Pour vous connecter, choisissez « Se reconnecter » dans le menu de l’écran d’accueil.</string>
     <string name="error_no_space">Il n’y a pas assez d’espace libre sur le téléphone.</string>
     <string name="open_failed">Le fichier n’a pas pu être ouvert.</string>
+    <string name="support">Contribuer</string>
+    <string name="support_text">PelicanMail est un logiciel libre, sans publicité ni pistage. S’il vous est utile, vous pouvez contribuer à son développement.</string>
+    <string name="support_optional">C’est facultatif : l’application fonctionne de la même façon sans contribution.</string>
+    <string name="support_paypal">Contribuer avec PayPal</string>
+    <string name="support_invite">PelicanMail vous est utile ? C’est un logiciel libre et sans publicité. Si vous le souhaitez, vous pouvez contribuer à son développement.</string>
+    <string name="support_not_now">Pas maintenant</string>
 </resources>

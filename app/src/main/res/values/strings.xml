@@ -302,4 +302,10 @@
     <string name="error_offline">You are working offline. To connect, choose “Go back online” in the menu of the first screen.</string>
     <string name="error_no_space">There is not enough free space on the phone.</string>
     <string name="open_failed">The file could not be opened.</string>
+    <string name="support">Contribute</string>
+    <string name="support_text">PelicanMail is free software, with no ads and no tracking. If you find it useful, you can contribute to its development.</string>
+    <string name="support_optional">It is voluntary: the app works the same either way.</string>
+    <string name="support_paypal">Contribute with PayPal</string>
+    <string name="support_invite">Do you find PelicanMail useful? It is free software, with no ads. If you like, you can contribute to its development.</string>
+    <string name="support_not_now">Not now</string>
 </resources>

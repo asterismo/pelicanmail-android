@@ -37,6 +37,7 @@ fun PelicanMailApp(vm: MainViewModel) {
             when (val screen = vm.stack.last()) {
                 Screen.Home -> HomeScreen(vm)
                 Screen.About -> AboutScreen(vm)
+                Screen.Support -> SupportScreen(vm)
                 Screen.Log -> LogScreen(vm)
                 is Screen.EditAccount -> AccountScreen(vm, screen.form)
                 is Screen.Folder -> FolderScreen(vm, screen.list)

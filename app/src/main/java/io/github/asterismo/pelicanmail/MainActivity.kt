@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         vm.repo.visible(true)
+        vm.repo.usage.opened()
         CheckWorker.clear(this)
     }
 

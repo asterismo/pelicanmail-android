@@ -18,6 +18,7 @@ import io.github.asterismo.pelicanmail.mail.PgpSignature
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -60,6 +61,25 @@ class DataTest {
             assertEquals(0, s.uidValidity("a", "INBOX"))
             assertEquals(1, s.known("b", "INBOX").size)
         }
+    }
+
+    @Test
+    fun invitacion() {
+        val f = File(context.cacheDir, "uso-prueba").apply { delete() }
+        val u = Usage(f)
+        // Diez días seguidos de uso, pero todavía no pasaron dos semanas.
+        for (day in 100L..109L) repeat(3) { u.opened(day) }
+        assertFalse(u.invite.value)
+        Usage(f).let { it.opened(114); assertTrue(it.invite.value) }
+        u.invited()
+        Usage(f).let { it.opened(200); assertFalse(it.invite.value) }
+
+        // Dos semanas con pocos días de uso tampoco alcanzan.
+        f.delete()
+        u.opened(100)
+        u.opened(150)
+        assertFalse(u.invite.value)
+        f.delete()
     }
 
     @Test
