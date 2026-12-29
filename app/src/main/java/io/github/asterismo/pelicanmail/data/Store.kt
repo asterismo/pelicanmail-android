@@ -181,6 +181,16 @@ class Store(context: Context, name: String? = "pelicanmail.db") :
         }
     }
 
+    override fun rename(account: String, from: String, to: String) {
+        writableDatabase.transaction {
+            dropFolder(account, to)
+            delete("folder", "account = ? AND raw = ?", arrayOf(account, to))
+            for (t in listOf("folder", "sync", "message")) {
+                update(t, ContentValues().apply { put("raw", to) }, "account = ? AND raw = ?", arrayOf(account, from))
+            }
+        }
+    }
+
     private fun SQLiteDatabase.dropFolder(account: String, raw: String) {
         for (t in listOf("sync", "message")) delete(t, "account = ? AND raw = ?", arrayOf(account, raw))
     }

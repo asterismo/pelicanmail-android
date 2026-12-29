@@ -116,4 +116,43 @@
     <string name="saved">Saved</string>
     <string name="save_failed">The file could not be saved.</string>
     <string name="no_app">No app can open this.</string>
+    <plurals name="selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <string name="folder_new">New folder</string>
+    <string name="folder_new_inside">New folder inside</string>
+    <string name="folder_name">Folder name</string>
+    <string name="folder_create_button">Create</string>
+    <string name="folder_rename">Rename folder</string>
+    <string name="folder_rename_button">Rename</string>
+    <string name="folder_delete">Delete folder</string>
+    <string name="folder_out_of_inbox">Move out of the Inbox</string>
+    <string name="folder_merge">Merge with the top-level one</string>
+    <string name="folder_merge_button">Merge</string>
+    <string name="folder_merge_title">Merge “Inbox/%1$s” into “%1$s”?</string>
+    <string name="folder_merge_text">All its messages are moved to the top-level “%1$s”, and the one inside the Inbox is deleted. Another program that uses it may need to be pointed to the other one.</string>
+    <string name="folder_delete_title">Delete the folder “%1$s”?</string>
+    <string name="folder_delete_text">The folder and all its messages are deleted from the server. This cannot be undone.</string>
+    <string name="folder_delete_text_children">The folder, its subfolders and all their messages are deleted from the server. This cannot be undone.</string>
+    <string name="folder_empty_action">Empty</string>
+    <string name="folder_empty_title">Empty “%1$s”?</string>
+    <string name="folder_empty_text">All the messages in this folder are deleted from the server for good. This cannot be undone.</string>
+    <string name="folder_name_delimiter">The name cannot contain “%1$s”: the server uses it to separate folders.</string>
+    <string name="folder_name_taken">There is already a folder with that name.</string>
+    <string name="no_trash">This account has no Trash folder.</string>
+    <string name="delete_forever_button">Delete forever</string>
+    <string name="mark_read">Mark as read</string>
+    <string name="mark_unread">Mark as unread</string>
+    <string name="mark_important">Mark as important</string>
+    <string name="unmark_important">Remove important mark</string>
+    <string name="important">Important</string>
+    <string name="replied">Replied</string>
+    <string name="move_to">Move to…</string>
+    <string name="copy_to">Copy to…</string>
+    <string name="select_all">Select all</string>
+    <plurals name="delete_forever">
+        <item quantity="one">Delete %d message forever?</item>
+        <item quantity="other">Delete %d messages forever?</item>
+    </plurals>
 </resources>

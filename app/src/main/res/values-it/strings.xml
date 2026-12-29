@@ -115,4 +115,45 @@
     <string name="saved">Salvato</string>
     <string name="save_failed">Impossibile salvare il file.</string>
     <string name="no_app">Nessuna app può aprire questo.</string>
+    <plurals name="selected">
+        <item quantity="one">%d selezionato</item>
+        <item quantity="many">%d selezionati</item>
+        <item quantity="other">%d selezionati</item>
+    </plurals>
+    <string name="folder_new">Nuova cartella</string>
+    <string name="folder_new_inside">Nuova cartella all\'interno</string>
+    <string name="folder_name">Nome della cartella</string>
+    <string name="folder_create_button">Crea</string>
+    <string name="folder_rename">Rinomina cartella</string>
+    <string name="folder_rename_button">Rinomina</string>
+    <string name="folder_delete">Elimina cartella</string>
+    <string name="folder_out_of_inbox">Sposta fuori dalla posta in arrivo</string>
+    <string name="folder_merge">Unisci con quella di primo livello</string>
+    <string name="folder_merge_button">Unisci</string>
+    <string name="folder_merge_title">Unire “In arrivo/%1$s” con “%1$s”?</string>
+    <string name="folder_merge_text">Tutti i messaggi passano a “%1$s” di primo livello, e quella nella posta in arrivo viene eliminata. Un altro programma che la usa potrebbe dover essere reimpostato.</string>
+    <string name="folder_delete_title">Eliminare la cartella “%1$s”?</string>
+    <string name="folder_delete_text">La cartella e tutti i suoi messaggi vengono eliminati dal server. Non si può annullare.</string>
+    <string name="folder_delete_text_children">La cartella, le sottocartelle e tutti i messaggi vengono eliminati dal server. Non si può annullare.</string>
+    <string name="folder_empty_action">Svuota</string>
+    <string name="folder_empty_title">Svuotare “%1$s”?</string>
+    <string name="folder_empty_text">Tutti i messaggi di questa cartella vengono eliminati per sempre dal server. Non si può annullare.</string>
+    <string name="folder_name_delimiter">Il nome non può contenere “%1$s”: il server lo usa per separare le cartelle.</string>
+    <string name="folder_name_taken">Esiste già una cartella con questo nome.</string>
+    <string name="no_trash">Questo account non ha un cestino.</string>
+    <string name="delete_forever_button">Elimina per sempre</string>
+    <string name="mark_read">Segna come letto</string>
+    <string name="mark_unread">Segna come non letto</string>
+    <string name="mark_important">Segna come importante</string>
+    <string name="unmark_important">Rimuovi il segno di importante</string>
+    <string name="important">Importante</string>
+    <string name="replied">Risposto</string>
+    <string name="move_to">Sposta in…</string>
+    <string name="copy_to">Copia in…</string>
+    <string name="select_all">Seleziona tutto</string>
+    <plurals name="delete_forever">
+        <item quantity="one">Eliminare per sempre %d messaggio?</item>
+        <item quantity="many">Eliminare per sempre %d messaggi?</item>
+        <item quantity="other">Eliminare per sempre %d messaggi?</item>
+    </plurals>
 </resources>

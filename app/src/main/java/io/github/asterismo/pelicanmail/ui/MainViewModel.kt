@@ -16,6 +16,7 @@ import io.github.asterismo.pelicanmail.PelicanApp
 import io.github.asterismo.pelicanmail.data.FolderRow
 import io.github.asterismo.pelicanmail.data.MailItem
 import io.github.asterismo.pelicanmail.mail.Account
+import io.github.asterismo.pelicanmail.mail.Special
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -43,8 +44,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         combine(repo.changes, repo.accounts) { _, _ -> repo.folders() }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    /** Cuenta que se está por borrar, mientras se confirma. */
-    var deleting by mutableStateOf<Account?>(null)
+    /** Lo que se le está preguntando a la persona, si hay algo. */
+    var ask by mutableStateOf<Ask?>(null)
 
     init {
         repo.syncAll()
@@ -78,8 +79,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { repo.move(id, by) }
     }
 
+    /** A la Papelera; si ya están ahí o no hay, se pregunta antes de borrar para siempre. */
+    fun delete(items: List<MailItem>, done: () -> Unit) {
+        if (items.isEmpty()) return
+        val all = folders.value.orEmpty()
+        val trash = items.map { it.account }.distinct()
+            .associateWith { id -> Special.TRASH.find(all.filter { it.account == id }.map { it.folder })?.raw }
+        val (forever, movable) = items.partition { trash[it.account].let { t -> t == null || t == it.raw } }
+        fun move() = movable.groupBy { it.account }.forEach { (id, group) -> repo.transfer(group, id, trash.getValue(id)!!, move = true) }
+        if (forever.isEmpty()) {
+            move()
+            done()
+        } else {
+            ask = Ask.DeleteForever(forever.size, forever.any { trash[it.account] == null }) {
+                move()
+                repo.deleteForever(forever)
+                done()
+            }
+        }
+    }
+
+    fun flag(items: List<MailItem>, letter: Char, on: Boolean) {
+        viewModelScope.launch { repo.setFlag(items, letter, on) }
+    }
+
     fun deleteAccount(a: Account) {
-        deleting = null
         viewModelScope.launch { repo.delete(a.id) }
     }
 }

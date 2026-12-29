@@ -22,10 +22,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -70,9 +73,21 @@ fun MessageScreen(vm: MainViewModel, view: MessageView) {
             onBack = { vm.pop() },
             busy = view.state == MessageView.State.Loading,
         ) {
+            val one = listOf(view.item)
+            IconButton(onClick = { vm.delete(one) { vm.pop() } }) {
+                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete))
+            }
             if (ready != null) {
                 OverflowMenu(
                     buildList {
+                        add(R.string.mark_unread to {
+                            view.flag('S', false)
+                            vm.pop()
+                        })
+                        val important = 'F' in view.item.row.flags
+                        add((if (important) R.string.unmark_important else R.string.mark_important) to { view.flag('F', !important) })
+                        add(R.string.move_to to { vm.ask = Ask.PickFolder(one, move = true) { vm.pop() } })
+                        add(R.string.copy_to to { vm.ask = Ask.PickFolder(one, move = false) {} })
                         add((if (view.details) R.string.details_hide else R.string.details_show) to { view.details = !view.details })
                         if (ready.html != null) {
                             add(R.string.open_in_browser to { scope.launch { Outside.openInBrowser(context, ready) } })

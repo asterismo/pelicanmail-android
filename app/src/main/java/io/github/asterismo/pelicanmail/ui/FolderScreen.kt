@@ -21,8 +21,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,9 +67,10 @@ fun FolderScreen(vm: MainViewModel, list: MessageList) {
     }
     LaunchedEffect(changes) { list.reload() }
     BackHandler(enabled = list.filtering) { list.closeFilter() }
+    BackHandler(enabled = list.selected.isNotEmpty()) { list.clearSelection() }
 
     Column(Modifier.fillMaxSize().imePadding()) {
-        AppBar(
+        if (list.selected.isNotEmpty()) SelectionBar(vm, list) else AppBar(
             title = if (list.account == null) stringResource(R.string.all_inboxes) else folder?.let { folderName(it) }.orEmpty(),
             subtitle = accounts.firstOrNull { it.id == list.account }?.name,
             onBack = { vm.pop() },
@@ -80,6 +84,7 @@ fun FolderScreen(vm: MainViewModel, list: MessageList) {
             IconButton(onClick = { list.refresh() }) {
                 Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.refresh))
             }
+            if (folder != null && list.account != null) OverflowMenu(vm.folderMenu(list.account, folder, mine) { vm.pop() })
         }
         if (list.filtering) FilterBar(list)
         for (a in accounts) {
@@ -102,11 +107,35 @@ fun FolderScreen(vm: MainViewModel, list: MessageList) {
                         MessageCard(
                             item.row, outgoing,
                             place = if (list.account == null) accounts.firstOrNull { it.id == item.account }?.name else null,
-                        ) { vm.openMessage(item) }
+                            selected = list.isSelected(item),
+                            onLongClick = { list.select(item) },
+                        ) { if (list.selected.isEmpty()) vm.openMessage(item) else list.select(item) }
                     }
                 }
             }
         }
+    }
+}
+
+/** La barra de arriba mientras hay mensajes elegidos. */
+@Composable
+private fun SelectionBar(vm: MainViewModel, list: MessageList) {
+    val chosen = list.chosen()
+    AppBar(title = pluralStringResource(R.plurals.selected, chosen.size, chosen.size), onBack = { list.clearSelection() }) {
+        IconButton(onClick = { vm.delete(chosen) { list.clearSelection() } }) {
+            Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete))
+        }
+        val unread = chosen.any { !it.row.seen }
+        val normal = chosen.any { 'F' !in it.row.flags }
+        OverflowMenu(
+            listOf(
+                (if (unread) R.string.mark_read else R.string.mark_unread) to { vm.flag(chosen, 'S', unread) },
+                (if (normal) R.string.mark_important else R.string.unmark_important) to { vm.flag(chosen, 'F', normal) },
+                R.string.move_to to { vm.ask = Ask.PickFolder(chosen, move = true) { list.clearSelection() } },
+                R.string.copy_to to { vm.ask = Ask.PickFolder(chosen, move = false) { list.clearSelection() } },
+                R.string.select_all to { list.selectAll() },
+            ),
+        )
     }
 }
 
@@ -152,9 +181,11 @@ private fun FilterBar(list: MessageList) {
 }
 
 @Composable
-fun MessageCard(m: MessageRow, outgoing: Boolean, place: String?, onClick: () -> Unit) {
+fun MessageCard(
+    m: MessageRow, outgoing: Boolean, place: String?, selected: Boolean, onLongClick: () -> Unit, onClick: () -> Unit,
+) {
     val weight = if (m.seen) FontWeight.Normal else FontWeight.Bold
-    ClickCard(onClick) {
+    ClickCard(onClick, onLongClick = onLongClick, selected = selected) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -170,6 +201,15 @@ fun MessageCard(m: MessageRow, outgoing: Boolean, place: String?, onClick: () ->
                     Modifier.weight(1f), fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodyLarge,
                 )
+                if ('F' in m.flags) {
+                    Icon(Icons.Filled.Star, stringResource(R.string.important), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                }
+                if ('R' in m.flags) {
+                    Icon(
+                        painterResource(R.drawable.ic_reply), stringResource(R.string.replied),
+                        Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 if (m.attachments > 0) {
                     Icon(
                         painterResource(R.drawable.ic_attach), stringResource(R.string.has_attachments),

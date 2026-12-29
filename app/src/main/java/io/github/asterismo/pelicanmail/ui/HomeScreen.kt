@@ -5,7 +5,8 @@
  */
 package io.github.asterismo.pelicanmail.ui
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +24,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -33,7 +33,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -66,16 +65,21 @@ fun OverflowMenu(entries: List<MenuEntry>) {
         IconButton(onClick = { open = true }) {
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more_options))
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            for ((label, action) in entries) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(label)) },
-                    onClick = {
-                        open = false
-                        action()
-                    },
-                )
-            }
+        MenuItems(open, { open = false }, entries)
+    }
+}
+
+@Composable
+fun MenuItems(open: Boolean, onClose: () -> Unit, entries: List<MenuEntry>) {
+    DropdownMenu(expanded = open, onDismissRequest = onClose) {
+        for ((label, action) in entries) {
+            DropdownMenuItem(
+                text = { Text(stringResource(label)) },
+                onClick = {
+                    onClose()
+                    action()
+                },
+            )
         }
     }
 }
@@ -125,18 +129,9 @@ fun HomeScreen(vm: MainViewModel) {
         }
         AddButton(Modifier.align(Alignment.BottomEnd), stringResource(R.string.account_add)) { vm.addAccount() }
     }
-
-    vm.deleting?.let { a ->
-        AlertDialog(
-            onDismissRequest = { vm.deleting = null },
-            title = { Text(stringResource(R.string.account_delete)) },
-            text = { Text(stringResource(R.string.account_delete_text, a.name)) },
-            confirmButton = { TextButton(onClick = { vm.deleteAccount(a) }) { Text(stringResource(R.string.delete)) } },
-            dismissButton = { TextButton(onClick = { vm.deleting = null }) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AccountCard(vm: MainViewModel, a: Account, all: List<Account>, state: AccountState?, folders: List<FolderRow>) {
     val tree = remember(folders) { FolderTree.of(folders.map { it.folder }) }
@@ -156,20 +151,26 @@ private fun AccountCard(vm: MainViewModel, a: Account, all: List<Account>, state
             }
             OverflowMenu(
                 buildList<MenuEntry> {
+                    if (a.enabled) add(R.string.folder_new to { vm.askNewFolder(a.id, null) })
                     add(R.string.account_edit to { vm.editAccount(a) })
                     if (a != all.first()) add(R.string.move_up to { vm.moveAccount(a.id, -1) })
                     if (a != all.last()) add(R.string.move_down to { vm.moveAccount(a.id, 1) })
-                    add(R.string.account_delete to { vm.deleting = a })
+                    add(R.string.account_delete to { vm.ask = Ask.DeleteAccount(a.name) { vm.deleteAccount(a) } })
                 },
             )
         }
         StateLine(state, Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
         for ((folder, depth) in tree) {
             val count = unread[folder.raw] ?: 0
+            var menu by remember { mutableStateOf(false) }
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clickable(enabled = folder.selectable) { vm.openFolder(a.id, folder.raw) }
+                    .combinedClickable(
+                        onLongClickLabel = stringResource(R.string.more_options),
+                        onLongClick = { menu = true },
+                        onClick = { if (folder.selectable) vm.openFolder(a.id, folder.raw) else menu = true },
+                    )
                     .heightIn(min = 44.dp)
                     .padding(start = (12 + 16 * depth.coerceAtMost(6)).dp, end = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -182,6 +183,7 @@ private fun AccountCard(vm: MainViewModel, a: Account, all: List<Account>, state
                     overflow = TextOverflow.Ellipsis,
                 )
                 CountBadge(count)
+                MenuItems(menu, { menu = false }, vm.folderMenu(a.id, folder, folders.map { it.folder }) {})
             }
         }
     }

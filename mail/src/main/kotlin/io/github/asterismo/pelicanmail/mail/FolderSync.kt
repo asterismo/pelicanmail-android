@@ -72,7 +72,9 @@ interface MessageIndex {
     fun put(account: String, raw: String, rows: List<MessageRow>)
     fun setFlags(account: String, raw: String, flags: Map<Long, String>)
     fun remove(account: String, raw: String, uids: Collection<Long>)
+    /** Olvida lo que haya de la carpeta. */
     fun reset(account: String, raw: String, uidValidity: Long)
+    fun rename(account: String, from: String, to: String)
 }
 
 enum class SyncPhase { LIST, HEADERS, MESSAGES }

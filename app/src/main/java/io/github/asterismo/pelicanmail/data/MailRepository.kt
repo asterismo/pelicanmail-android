@@ -9,8 +9,10 @@ import android.content.Context
 import io.github.asterismo.pelicanmail.mail.Account
 import io.github.asterismo.pelicanmail.mail.AccountsFile
 import io.github.asterismo.pelicanmail.mail.Flags
+import io.github.asterismo.pelicanmail.mail.FolderOps
 import io.github.asterismo.pelicanmail.mail.FolderSync
 import io.github.asterismo.pelicanmail.mail.ImapClient
+import io.github.asterismo.pelicanmail.mail.ImapException
 import io.github.asterismo.pelicanmail.mail.ImapFolder
 import io.github.asterismo.pelicanmail.mail.MailCache
 import io.github.asterismo.pelicanmail.mail.MimePart
@@ -19,10 +21,16 @@ import io.github.asterismo.pelicanmail.mail.ServerGuess
 import io.github.asterismo.pelicanmail.mail.Servers
 import io.github.asterismo.pelicanmail.mail.SmtpClient
 import io.github.asterismo.pelicanmail.mail.SyncPhase
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -62,6 +70,12 @@ class MailRepository(context: Context) {
     /** Sube cada vez que cambia algo del índice, para que las pantallas vuelvan a leer. */
     private val _changes = MutableStateFlow(0L)
     val changes: StateFlow<Long> = _changes
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Lo que falló sin que haya una pantalla esperándolo. */
+    private val _failures = MutableSharedFlow<Exception>(extraBufferCapacity = 16)
+    val failures: SharedFlow<Exception> = _failures
 
     // ----------------------------------------------------------------- cuentas
 
@@ -159,16 +173,21 @@ class MailRepository(context: Context) {
     fun sync(id: String) {
         val w = worker(id) ?: return
         w.submit { client ->
-            val folders = client.folders()
-            val before = store.folders().filter { it.account == id }.associate { it.folder.raw to it.unread }
             // Primero la lista, que es rápida; contar los no leídos es un pedido por carpeta.
-            replaceFolders(id, folders.map { it to (before[it.raw] ?: 0) })
+            val folders = listFolders(id, client)
             replaceFolders(id, folders.map { f ->
                 w.between()
                 f to (if (f.selectable) runCatching { client.unseen(f.raw) }.getOrDefault(0) else 0)
             })
         }
         syncFolder(id, "INBOX")
+    }
+
+    private fun listFolders(id: String, client: ImapClient): List<ImapFolder> {
+        val folders = client.folders()
+        val before = store.folders().filter { it.account == id }.associate { it.folder.raw to it.unread }
+        replaceFolders(id, folders.map { it to (before[it.raw] ?: 0) })
+        return folders
     }
 
     private fun replaceFolders(id: String, folders: List<Pair<ImapFolder, Int>>) {
@@ -180,18 +199,25 @@ class MailRepository(context: Context) {
         val w = worker(id) ?: return
         w.submit { client ->
             var last = 0L
-            FolderSync(id, cache, store).sync(
-                client, raw,
-                progress = { phase, done, total ->
-                    state(id, AccountState.Syncing(raw, phase, done, total))
-                    val now = System.currentTimeMillis()
-                    if (phase != SyncPhase.LIST && (now - last > REFRESH_MS || done == total)) {
-                        last = now
-                        changed()
-                    }
-                },
-                between = w::between,
-            )
+            // La carpeta pudo borrarse o renombrarse mientras esto esperaba su turno.
+            if (raw != "INBOX" && store.folders().none { it.account == id && it.folder.raw == raw }) return@submit
+            try {
+                FolderSync(id, cache, store).sync(
+                    client, raw,
+                    progress = { phase, done, total ->
+                        state(id, AccountState.Syncing(raw, phase, done, total))
+                        val now = System.currentTimeMillis()
+                        if (phase != SyncPhase.LIST && (now - last > REFRESH_MS || done == total)) {
+                            last = now
+                            changed()
+                        }
+                    },
+                    between = w::between,
+                )
+            } catch (e: ImapException) {
+                state(id, AccountState.Failed(e))
+                throw e
+            }
             store.recount(id, raw)
             state(id, AccountState.UpToDate)
             changed()
@@ -235,15 +261,107 @@ class MailRepository(context: Context) {
 
     /** El mensaje entero, de la copia local o del servidor; null si ya no existe. */
     suspend fun open(item: MailItem): MailMessage? = withContext(Dispatchers.IO) {
-        read(item) ?: run {
-            val w = worker(item.account) ?: throw IOException("Account disabled")
-            val found = w.submit(first = true) { FolderSync(item.account, cache, store).fetch(it, item.raw, item.row.uid) }.await()
-            if (found) read(item) else null
+        source(item)?.let { MailMessage(MimePart.parse(it)) }
+    }
+
+    // ------------------------------------------------------------- organización
+
+    /**
+     * Algo con las carpetas. Después vuelve a leer la lista, haya salido bien o no, y actualiza
+     * [sync] si hace falta.
+     */
+    fun folderOp(id: String, sync: String? = null, op: (FolderOps) -> Unit) = background {
+        val w = worker(id) ?: return@background
+        w.submit(first = true) { client ->
+            try {
+                op(FolderOps(client, id, cache, store))
+            } finally {
+                listFolders(id, client)
+            }
+        }.await()
+        sync?.let { syncFolder(id, it) }
+    }
+
+    /** Copia o mueve a otra carpeta, de la misma cuenta o de otra. */
+    fun transfer(items: List<MailItem>, account: String, raw: String, move: Boolean) = background {
+        for ((place, group) in items.groupBy { it.account to it.raw }) {
+            val (id, from) = place
+            if (id == account && from == raw) continue
+            if (id == account) {
+                val uids = group.map { it.row.uid }
+                val w = worker(id) ?: continue
+                if (move) forget(id, from, uids)
+                try {
+                    w.submit(first = true) { client ->
+                        if (client.selected != from) client.select(from)
+                        if (move) client.move(uids, raw) else client.copy(uids, raw)
+                    }.await()
+                } catch (e: Exception) {
+                    if (move) syncFolder(id, from)
+                    throw e
+                }
+                // Una sincronización en curso pudo volver a traerlos.
+                if (move) forget(id, from, uids)
+            } else {
+                for (item in group) {
+                    val data = source(item) ?: continue
+                    val to = worker(account) ?: throw IOException("Account disabled")
+                    val flags = item.row.flags.filter { it in "SFR" }.map { Flags.imap(it) }
+                    to.submit(first = true) { it.append(raw, flags, data) }.await()
+                    // Recién cuando la copia ya está en el otro servidor.
+                    if (move) expunge(id, from, listOf(item.row.uid))
+                }
+            }
+        }
+        syncFolder(account, raw)
+    }
+
+    /** Borrar para siempre: si no, es [transfer] a la Papelera. */
+    fun deleteForever(items: List<MailItem>) = background {
+        for ((place, group) in items.groupBy { it.account to it.raw }) expunge(place.first, place.second, group.map { it.row.uid })
+    }
+
+    private suspend fun expunge(id: String, raw: String, uids: List<Long>) {
+        val w = worker(id) ?: return
+        w.submit(first = true) { client ->
+            if (client.selected != raw) client.select(raw)
+            client.expunge(uids)
+        }.await()
+        forget(id, raw, uids)
+    }
+
+    /** Los saca de la copia local. */
+    private fun forget(id: String, raw: String, uids: List<Long>) {
+        val known = store.known(id, raw)
+        for (uid in uids) known[uid]?.let { cache.remove(id, raw, uid, it.flags) }
+        store.remove(id, raw, uids)
+        store.recount(id, raw)
+        changed()
+    }
+
+    /** Sigue aunque se cierre la pantalla; si falla, se avisa por [failures]. */
+    private fun background(block: suspend () -> Unit) {
+        scope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _failures.emit(e)
+            }
         }
     }
 
-    private fun read(item: MailItem): MailMessage? =
-        cache.full(item.account, item.raw, item.row.uid, item.row.flags)?.let { MailMessage(MimePart.parse(it.readBytes())) }
+    // ----------------------------------------------------------- mensaje entero
+
+    /** El mensaje tal cual es, de la copia local o del servidor. */
+    private suspend fun source(item: MailItem): ByteArray? {
+        fun local() = cache.full(item.account, item.raw, item.row.uid, item.row.flags)?.readBytes()
+        local()?.let { return it }
+        val w = worker(item.account) ?: throw IOException("Account disabled")
+        val found = w.submit(first = true) { FolderSync(item.account, cache, store).fetch(it, item.raw, item.row.uid) }.await()
+        return if (found) local() else null
+    }
 
     /** Cambia una marca acá enseguida, y en el servidor apenas se pueda. */
     suspend fun setFlag(items: List<MailItem>, letter: Char, on: Boolean) = withContext(Dispatchers.IO) {

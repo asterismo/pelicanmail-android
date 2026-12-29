@@ -115,4 +115,43 @@
     <string name="saved">Gespeichert</string>
     <string name="save_failed">Die Datei konnte nicht gespeichert werden.</string>
     <string name="no_app">Keine App kann das öffnen.</string>
+    <plurals name="selected">
+        <item quantity="one">%d ausgewählt</item>
+        <item quantity="other">%d ausgewählt</item>
+    </plurals>
+    <string name="folder_new">Neuer Ordner</string>
+    <string name="folder_new_inside">Neuer Unterordner</string>
+    <string name="folder_name">Ordnername</string>
+    <string name="folder_create_button">Erstellen</string>
+    <string name="folder_rename">Ordner umbenennen</string>
+    <string name="folder_rename_button">Umbenennen</string>
+    <string name="folder_delete">Ordner löschen</string>
+    <string name="folder_out_of_inbox">Aus dem Posteingang herausnehmen</string>
+    <string name="folder_merge">Mit dem Ordner der obersten Ebene zusammenführen</string>
+    <string name="folder_merge_button">Zusammenführen</string>
+    <string name="folder_merge_title">„Posteingang/%1$s“ mit „%1$s“ zusammenführen?</string>
+    <string name="folder_merge_text">Alle Nachrichten werden in „%1$s“ auf oberster Ebene verschoben, und der Ordner im Posteingang wird gelöscht. Andere Programme, die ihn nutzen, müssen eventuell umgestellt werden.</string>
+    <string name="folder_delete_title">Ordner „%1$s“ löschen?</string>
+    <string name="folder_delete_text">Der Ordner und alle seine Nachrichten werden vom Server gelöscht. Das lässt sich nicht rückgängig machen.</string>
+    <string name="folder_delete_text_children">Der Ordner, seine Unterordner und alle Nachrichten werden vom Server gelöscht. Das lässt sich nicht rückgängig machen.</string>
+    <string name="folder_empty_action">Leeren</string>
+    <string name="folder_empty_title">„%1$s“ leeren?</string>
+    <string name="folder_empty_text">Alle Nachrichten in diesem Ordner werden endgültig vom Server gelöscht. Das lässt sich nicht rückgängig machen.</string>
+    <string name="folder_name_delimiter">Der Name darf „%1$s“ nicht enthalten: Der Server trennt damit Ordner.</string>
+    <string name="folder_name_taken">Es gibt bereits einen Ordner mit diesem Namen.</string>
+    <string name="no_trash">Dieses Konto hat keinen Papierkorb.</string>
+    <string name="delete_forever_button">Endgültig löschen</string>
+    <string name="mark_read">Als gelesen markieren</string>
+    <string name="mark_unread">Als ungelesen markieren</string>
+    <string name="mark_important">Als wichtig markieren</string>
+    <string name="unmark_important">Wichtig-Markierung entfernen</string>
+    <string name="important">Wichtig</string>
+    <string name="replied">Beantwortet</string>
+    <string name="move_to">Verschieben nach…</string>
+    <string name="copy_to">Kopieren nach…</string>
+    <string name="select_all">Alle auswählen</string>
+    <plurals name="delete_forever">
+        <item quantity="one">%d Nachricht endgültig löschen?</item>
+        <item quantity="other">%d Nachrichten endgültig löschen?</item>
+    </plurals>
 </resources>

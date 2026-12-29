@@ -115,4 +115,45 @@
     <string name="saved">Enregistré</string>
     <string name="save_failed">Impossible d\'enregistrer le fichier.</string>
     <string name="no_app">Aucune application ne peut ouvrir ceci.</string>
+    <plurals name="selected">
+        <item quantity="one">%d sélectionné</item>
+        <item quantity="many">%d sélectionnés</item>
+        <item quantity="other">%d sélectionnés</item>
+    </plurals>
+    <string name="folder_new">Nouveau dossier</string>
+    <string name="folder_new_inside">Nouveau dossier à l\'intérieur</string>
+    <string name="folder_name">Nom du dossier</string>
+    <string name="folder_create_button">Créer</string>
+    <string name="folder_rename">Renommer le dossier</string>
+    <string name="folder_rename_button">Renommer</string>
+    <string name="folder_delete">Supprimer le dossier</string>
+    <string name="folder_out_of_inbox">Sortir de la boîte de réception</string>
+    <string name="folder_merge">Fusionner avec celui du premier niveau</string>
+    <string name="folder_merge_button">Fusionner</string>
+    <string name="folder_merge_title">Fusionner « Réception/%1$s » avec « %1$s » ?</string>
+    <string name="folder_merge_text">Tous ses messages sont déplacés vers « %1$s » au premier niveau, et celui de la boîte de réception est supprimé. Un autre logiciel qui l\'utilise devra peut-être être réglé sur l\'autre.</string>
+    <string name="folder_delete_title">Supprimer le dossier « %1$s » ?</string>
+    <string name="folder_delete_text">Le dossier et tous ses messages sont supprimés du serveur. Cette action est irréversible.</string>
+    <string name="folder_delete_text_children">Le dossier, ses sous-dossiers et tous leurs messages sont supprimés du serveur. Cette action est irréversible.</string>
+    <string name="folder_empty_action">Vider</string>
+    <string name="folder_empty_title">Vider « %1$s » ?</string>
+    <string name="folder_empty_text">Tous les messages de ce dossier sont définitivement supprimés du serveur. Cette action est irréversible.</string>
+    <string name="folder_name_delimiter">Le nom ne peut pas contenir « %1$s » : le serveur l\'utilise pour séparer les dossiers.</string>
+    <string name="folder_name_taken">Un dossier porte déjà ce nom.</string>
+    <string name="no_trash">Ce compte n\'a pas de corbeille.</string>
+    <string name="delete_forever_button">Supprimer définitivement</string>
+    <string name="mark_read">Marquer comme lu</string>
+    <string name="mark_unread">Marquer comme non lu</string>
+    <string name="mark_important">Marquer comme important</string>
+    <string name="unmark_important">Retirer la marque d\'importance</string>
+    <string name="important">Important</string>
+    <string name="replied">Répondu</string>
+    <string name="move_to">Déplacer vers…</string>
+    <string name="copy_to">Copier vers…</string>
+    <string name="select_all">Tout sélectionner</string>
+    <plurals name="delete_forever">
+        <item quantity="one">Supprimer définitivement %d message ?</item>
+        <item quantity="many">Supprimer définitivement %d messages ?</item>
+        <item quantity="other">Supprimer définitivement %d messages ?</item>
+    </plurals>
 </resources>

@@ -37,6 +37,7 @@ class FolderSyncTest {
             rows.clear()
             validity = uidValidity
         }
+        override fun rename(account: String, from: String, to: String) = Unit
     }
 
     private val acc = "cuenta-1"

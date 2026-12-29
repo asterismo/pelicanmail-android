@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import io.github.asterismo.pelicanmail.data.MailItem
 import io.github.asterismo.pelicanmail.data.MailMessage
 import io.github.asterismo.pelicanmail.data.MailRepository
+import io.github.asterismo.pelicanmail.mail.Flags
 import io.github.asterismo.pelicanmail.mail.MessageFilter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -42,6 +43,28 @@ class MessageList(private val repo: MailRepository, private val scope: Coroutine
     var searchError by mutableStateOf<Throwable?>(null)
         private set
 
+    /** Los elegidos con un toque largo. */
+    var selected by mutableStateOf<Set<Pair<String, Long>>>(emptySet())
+        private set
+
+    fun isSelected(i: MailItem) = i.account to i.row.uid in selected
+
+    fun select(i: MailItem) {
+        val key = i.account to i.row.uid
+        selected = if (key in selected) selected - key else selected + key
+    }
+
+    fun selectAll() {
+        selected = items.orEmpty().map { it.account to it.row.uid }.toSet()
+    }
+
+    fun clearSelection() {
+        selected = emptySet()
+    }
+
+    /** Solo los que siguen en la lista: lo que no se ve no se toca. */
+    fun chosen(): List<MailItem> = items.orEmpty().filter { isSelected(it) }
+
     private var limit by mutableIntStateOf(PAGE)
     private var found: Map<String, Set<Long>> = emptyMap()
     private var job: Job? = null
@@ -52,6 +75,7 @@ class MessageList(private val repo: MailRepository, private val scope: Coroutine
     suspend fun reload() {
         val filters = if (text.isBlank()) emptyMap() else accounts().associateWith { MessageFilter(text, fields, found[it].orEmpty()) }
         items = repo.messages(accounts(), raw, limit) { filters[it.account]?.matches(it.row) ?: true }
+        if (selected.isNotEmpty()) selected = chosen().map { it.account to it.row.uid }.toSet()
     }
 
     /** Se llegó al final de lo cargado: trae otro tramo. */
@@ -122,7 +146,10 @@ class MessageList(private val repo: MailRepository, private val scope: Coroutine
 }
 
 /** Un mensaje abierto. */
-class MessageView(private val repo: MailRepository, private val scope: CoroutineScope, val item: MailItem) {
+class MessageView(private val repo: MailRepository, private val scope: CoroutineScope, item: MailItem) {
+    var item by mutableStateOf(item)
+        private set
+
     sealed interface State {
         data object Loading : State
         data object Gone : State
@@ -143,12 +170,18 @@ class MessageView(private val repo: MailRepository, private val scope: Coroutine
         load()
     }
 
+    fun flag(letter: Char, on: Boolean) {
+        val before = item
+        item = item.copy(row = item.row.copy(flags = Flags.with(item.row.flags, letter, on)))
+        scope.launch { repo.setFlag(listOf(before), letter, on) }
+    }
+
     fun load() {
         state = State.Loading
         scope.launch {
             state = try {
                 val m = repo.open(item)
-                if (m != null && !item.row.seen) repo.setFlag(listOf(item), 'S', true)
+                if (m != null && !item.row.seen) flag('S', true)
                 if (m == null) State.Gone else State.Ready(m)
             } catch (e: CancellationException) {
                 throw e

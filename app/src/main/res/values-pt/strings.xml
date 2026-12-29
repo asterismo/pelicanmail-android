@@ -115,4 +115,45 @@
     <string name="saved">Salvo</string>
     <string name="save_failed">Não foi possível salvar o arquivo.</string>
     <string name="no_app">Nenhum app consegue abrir isto.</string>
+    <plurals name="selected">
+        <item quantity="one">%d selecionada</item>
+        <item quantity="many">%d selecionadas</item>
+        <item quantity="other">%d selecionadas</item>
+    </plurals>
+    <string name="folder_new">Nova pasta</string>
+    <string name="folder_new_inside">Nova pasta dentro</string>
+    <string name="folder_name">Nome da pasta</string>
+    <string name="folder_create_button">Criar</string>
+    <string name="folder_rename">Renomear pasta</string>
+    <string name="folder_rename_button">Renomear</string>
+    <string name="folder_delete">Excluir pasta</string>
+    <string name="folder_out_of_inbox">Tirar da caixa de entrada</string>
+    <string name="folder_merge">Unir com a de primeiro nível</string>
+    <string name="folder_merge_button">Unir</string>
+    <string name="folder_merge_title">Unir “Entrada/%1$s” com “%1$s”?</string>
+    <string name="folder_merge_text">Todas as mensagens passam para a “%1$s” de primeiro nível, e a de dentro da caixa de entrada é excluída. Se outro programa a usa, talvez seja preciso indicar a outra.</string>
+    <string name="folder_delete_title">Excluir a pasta “%1$s”?</string>
+    <string name="folder_delete_text">A pasta e todas as suas mensagens são excluídas do servidor. Isso não pode ser desfeito.</string>
+    <string name="folder_delete_text_children">A pasta, as subpastas e todas as mensagens são excluídas do servidor. Isso não pode ser desfeito.</string>
+    <string name="folder_empty_action">Esvaziar</string>
+    <string name="folder_empty_title">Esvaziar “%1$s”?</string>
+    <string name="folder_empty_text">Todas as mensagens desta pasta são excluídas do servidor para sempre. Isso não pode ser desfeito.</string>
+    <string name="folder_name_delimiter">O nome não pode conter “%1$s”: o servidor o usa para separar pastas.</string>
+    <string name="folder_name_taken">Já existe uma pasta com esse nome.</string>
+    <string name="no_trash">Esta conta não tem lixeira.</string>
+    <string name="delete_forever_button">Excluir para sempre</string>
+    <string name="mark_read">Marcar como lida</string>
+    <string name="mark_unread">Marcar como não lida</string>
+    <string name="mark_important">Marcar como importante</string>
+    <string name="unmark_important">Remover a marca de importante</string>
+    <string name="important">Importante</string>
+    <string name="replied">Respondida</string>
+    <string name="move_to">Mover para…</string>
+    <string name="copy_to">Copiar para…</string>
+    <string name="select_all">Selecionar tudo</string>
+    <plurals name="delete_forever">
+        <item quantity="one">Excluir %d mensagem para sempre?</item>
+        <item quantity="many">Excluir %d mensagens para sempre?</item>
+        <item quantity="other">Excluir %d mensagens para sempre?</item>
+    </plurals>
 </resources>

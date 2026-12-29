@@ -5,9 +5,11 @@
  */
 package io.github.asterismo.pelicanmail.ui
 
+import android.content.Context
 import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.github.asterismo.pelicanmail.R
@@ -28,14 +30,19 @@ fun folderName(f: ImapFolder): String =
     if (f.raw.equals("INBOX", ignoreCase = true)) stringResource(R.string.inbox) else f.name
 
 @Composable
-fun errorText(e: Throwable): String = when (e) {
-    is NoPasswordException -> stringResource(R.string.error_no_password)
-    is ImapAuthException, is SmtpAuthException -> stringResource(R.string.error_auth, e.message.orEmpty())
-    is UntrustedCertificateException -> stringResource(R.string.error_certificate, e.host)
-    is UnknownHostException -> stringResource(R.string.error_unknown_host)
-    is SocketTimeoutException -> stringResource(R.string.error_timeout)
-    is ConnectException, is NoRouteToHostException -> stringResource(R.string.error_connect)
-    else -> stringResource(R.string.error_other, e.message ?: e.javaClass.simpleName)
+fun errorText(e: Throwable): String {
+    LocalConfiguration.current
+    return errorText(LocalContext.current, e)
+}
+
+fun errorText(c: Context, e: Throwable): String = when (e) {
+    is NoPasswordException -> c.getString(R.string.error_no_password)
+    is ImapAuthException, is SmtpAuthException -> c.getString(R.string.error_auth, e.message.orEmpty())
+    is UntrustedCertificateException -> c.getString(R.string.error_certificate, e.host)
+    is UnknownHostException -> c.getString(R.string.error_unknown_host)
+    is SocketTimeoutException -> c.getString(R.string.error_timeout)
+    is ConnectException, is NoRouteToHostException -> c.getString(R.string.error_connect)
+    else -> c.getString(R.string.error_other, e.message ?: e.javaClass.simpleName)
 }
 
 /** Null cuando no hay nada para contar. */

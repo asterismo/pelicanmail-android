@@ -115,4 +115,45 @@
     <string name="saved">Guardado</string>
     <string name="save_failed">No se pudo guardar el archivo.</string>
     <string name="no_app">No hay ninguna app para abrir esto.</string>
+    <plurals name="selected">
+        <item quantity="one">%d elegido</item>
+        <item quantity="many">%d elegidos</item>
+        <item quantity="other">%d elegidos</item>
+    </plurals>
+    <string name="folder_new">Nueva carpeta</string>
+    <string name="folder_new_inside">Nueva carpeta adentro</string>
+    <string name="folder_name">Nombre de la carpeta</string>
+    <string name="folder_create_button">Crear</string>
+    <string name="folder_rename">Renombrar carpeta</string>
+    <string name="folder_rename_button">Renombrar</string>
+    <string name="folder_delete">Borrar carpeta</string>
+    <string name="folder_out_of_inbox">Sacar de la Entrada</string>
+    <string name="folder_merge">Unir con la de primer nivel</string>
+    <string name="folder_merge_button">Unir</string>
+    <string name="folder_merge_title">¿Unir «Entrada/%1$s» con «%1$s»?</string>
+    <string name="folder_merge_text">Todos sus mensajes pasan a la «%1$s» de primer nivel, y la de adentro de la Entrada se borra. Si otro programa la usa, puede que haya que indicarle la otra.</string>
+    <string name="folder_delete_title">¿Borrar la carpeta «%1$s»?</string>
+    <string name="folder_delete_text">Se borran del servidor la carpeta y todos sus mensajes. No se puede deshacer.</string>
+    <string name="folder_delete_text_children">Se borran del servidor la carpeta, sus subcarpetas y todos sus mensajes. No se puede deshacer.</string>
+    <string name="folder_empty_action">Vaciar</string>
+    <string name="folder_empty_title">¿Vaciar «%1$s»?</string>
+    <string name="folder_empty_text">Todos los mensajes de esta carpeta se borran del servidor para siempre. No se puede deshacer.</string>
+    <string name="folder_name_delimiter">El nombre no puede llevar «%1$s»: el servidor lo usa para separar carpetas.</string>
+    <string name="folder_name_taken">Ya hay una carpeta con ese nombre.</string>
+    <string name="no_trash">Esta cuenta no tiene Papelera.</string>
+    <string name="delete_forever_button">Borrar para siempre</string>
+    <string name="mark_read">Marcar como leído</string>
+    <string name="mark_unread">Marcar como no leído</string>
+    <string name="mark_important">Marcar como importante</string>
+    <string name="unmark_important">Quitar la marca de importante</string>
+    <string name="important">Importante</string>
+    <string name="replied">Respondido</string>
+    <string name="move_to">Mover a…</string>
+    <string name="copy_to">Copiar a…</string>
+    <string name="select_all">Elegir todos</string>
+    <plurals name="delete_forever">
+        <item quantity="one">¿Borrar %d mensaje para siempre?</item>
+        <item quantity="many">¿Borrar %d mensajes para siempre?</item>
+        <item quantity="other">¿Borrar %d mensajes para siempre?</item>
+    </plurals>
 </resources>
