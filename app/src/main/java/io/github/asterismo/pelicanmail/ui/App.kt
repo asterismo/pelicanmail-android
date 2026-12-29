@@ -41,6 +41,8 @@ fun PelicanMailApp(vm: MainViewModel) {
                 is Screen.EditAccount -> AccountScreen(vm, screen.form)
                 is Screen.Folder -> FolderScreen(vm, screen.list)
                 is Screen.Message -> MessageScreen(vm, screen.view)
+                is Screen.Compose -> ComposeScreen(vm, screen.form)
+                is Screen.Contacts -> ContactsScreen(vm, screen.pick)
                 Screen.Preferences -> PreferencesScreen(vm)
             }
         }

@@ -8,22 +8,27 @@ package io.github.asterismo.pelicanmail.data
 import android.content.Context
 import io.github.asterismo.pelicanmail.mail.Account
 import io.github.asterismo.pelicanmail.mail.AccountsFile
+import io.github.asterismo.pelicanmail.mail.AddressBook
 import io.github.asterismo.pelicanmail.mail.Flags
 import io.github.asterismo.pelicanmail.mail.FolderOps
 import io.github.asterismo.pelicanmail.mail.FolderSync
 import io.github.asterismo.pelicanmail.mail.ImapClient
 import io.github.asterismo.pelicanmail.mail.ImapException
 import io.github.asterismo.pelicanmail.mail.ImapFolder
+import io.github.asterismo.pelicanmail.mail.KeyFile
 import io.github.asterismo.pelicanmail.mail.MailCache
 import io.github.asterismo.pelicanmail.mail.MimePart
 import io.github.asterismo.pelicanmail.mail.NetLog
+import io.github.asterismo.pelicanmail.mail.OutgoingMessage
 import io.github.asterismo.pelicanmail.mail.ServerGuess
 import io.github.asterismo.pelicanmail.mail.Servers
 import io.github.asterismo.pelicanmail.mail.SmtpClient
+import io.github.asterismo.pelicanmail.mail.Special
 import io.github.asterismo.pelicanmail.mail.SyncPhase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,12 +52,22 @@ sealed interface AccountState {
 /** Falló la prueba de una cuenta: [outgoing] dice si fue el servidor de envío. */
 class AccountTestException(val outgoing: Boolean, override val cause: Exception) : Exception(cause.message, cause)
 
+/** El mensaje salió, pero no se pudo guardar la copia; se reintenta en la próxima sincronización. */
+class CopyException(override val cause: IOException) : IOException(cause.message, cause)
+
+/** Un borrador en el servidor: el identificador que comparten sus versiones y, si se abrió uno, cuál. */
+class DraftRef(val id: String, val raw: String? = null, val uid: Long? = null)
+
 class MailRepository(context: Context) {
     val log = NetLog()
 
     private val config = File(context.filesDir, "config")
     private val store = Store(context)
     private val cache = MailCache(File(context.filesDir, "datos"))
+    val addressBook = AddressBook(File(context.filesDir, "datos"))
+
+    /** Copias de mensajes ya enviados que todavía no llegaron a la carpeta Enviados. */
+    private val pending = File(context.filesDir, "pendientes")
     private val accountsFile = AccountsFile(File(config, "accounts.conf"))
     val prefs = Prefs(File(config, "pelicanmail.conf"))
     private val secrets = Secrets(File(config, "claves"))
@@ -111,6 +126,8 @@ class MailRepository(context: Context) {
         }
     }
 
+    val ownAddresses: Set<String> get() = accounts.value.map { it.email.lowercase() }.toSet()
+
     fun newAccountId(): String = AccountsFile.newId(accounts.value)
 
     fun password(id: String, kind: String): String? =
@@ -139,6 +156,7 @@ class MailRepository(context: Context) {
         synchronized(session) { session.keys.removeAll { it.startsWith("$id/") } }
         store.removeAccount(id)
         cache.removeAccount(id)
+        File(pending, id).deleteRecursively()
         _states.update { it - id }
         changed()
     }
@@ -175,6 +193,12 @@ class MailRepository(context: Context) {
         w.submit { client ->
             // Primero la lista, que es rápida; contar los no leídos es un pedido por carpeta.
             val folders = listFolders(id, client)
+            try {
+                storeCopies(id, client)
+            } catch (e: ImapException) {
+                // Queda para la próxima vez.
+                log.error(id, "IMAP", e.message.orEmpty())
+            }
             replaceFolders(id, folders.map { f ->
                 w.between()
                 f to (if (f.selectable) runCatching { client.unseen(f.raw) }.getOrDefault(0) else 0)
@@ -337,6 +361,99 @@ class MailRepository(context: Context) {
         store.remove(id, raw, uids)
         store.recount(id, raw)
         changed()
+    }
+
+    // --------------------------------------------------------------- redacción
+
+    /**
+     * Manda el mensaje. Si termina sin excepción, ya salió: la copia en Enviados y lo demás se
+     * hace después, y si falla se avisa aparte para que nadie lo mande dos veces.
+     */
+    suspend fun send(a: Account, m: OutgoingMessage, replyTo: MailItem?, draft: DraftRef?) = withContext(Dispatchers.IO) {
+        val bytes = m.build()
+        val smtp = SmtpClient(a.smtp, a.name, log)
+        try {
+            smtp.connect()
+            if (a.smtpAuth) {
+                val kind = if (a.smtpSameLogin) Secrets.INCOMING else Secrets.OUTGOING
+                val pass = password(a.id, kind) ?: throw NoPasswordException()
+                smtp.login(if (a.smtpSameLogin) a.user else a.smtpUser, pass)
+            }
+            smtp.send(a.email, m.recipients, bytes)
+        } finally {
+            smtp.quit()
+        }
+        withContext(NonCancellable) {
+            val copy = File(pending, "${a.id}/${System.currentTimeMillis()}.eml")
+            runCatching {
+                copy.parentFile?.mkdirs()
+                KeyFile.writeAtomic(copy, m.build(withBcc = true))
+            }
+            addressBook.learn(m.to + m.cc + m.bcc, ownAddresses)
+            replyTo?.let { setFlag(listOf(it), 'R', true) }
+        }
+        background {
+            val w = worker(a.id) ?: return@background
+            val sent = try {
+                w.submit(first = true) { storeCopies(a.id, it) }.await()
+            } catch (e: IOException) {
+                throw CopyException(e)
+            }
+            if (draft != null) dropDrafts(a.id, draft)
+            sent?.let { syncFolder(a.id, it) }
+        }
+    }
+
+    /** Sube a Enviados lo pendiente; devuelve en qué carpeta quedó. */
+    private fun storeCopies(id: String, client: ImapClient): String? {
+        val files = File(pending, id).listFiles { f -> f.name.endsWith(".eml") }.orEmpty().sortedBy { it.name }
+        if (files.isEmpty()) return null
+        val raw = FolderOps(client, id, cache, store).ensure(Special.SENT)
+        for (f in files) {
+            client.append(raw, listOf("\\Seen"), f.readBytes())
+            f.delete()
+        }
+        return raw
+    }
+
+    /** Guarda en Borradores, y recién después saca la versión anterior. */
+    suspend fun saveDraft(a: Account, m: OutgoingMessage, old: DraftRef) = withContext(Dispatchers.IO) {
+        val w = worker(a.id) ?: throw IOException("Account disabled")
+        val raw = w.submit(first = true) { client ->
+            val raw = FolderOps(client, a.id, cache, store).ensure(Special.DRAFTS)
+            client.select(raw)
+            val before = oldDrafts(client, old, raw)
+            client.append(raw, listOf("\\Draft", "\\Seen"), m.build(withBcc = true))
+            client.expunge(before)
+            raw
+        }.await()
+        syncFolder(a.id, raw)
+    }
+
+    private suspend fun dropDrafts(id: String, draft: DraftRef) {
+        val w = worker(id) ?: return
+        val raw = Special.DRAFTS.find(store.folders().filter { it.account == id }.map { it.folder })?.raw ?: return
+        w.submit(first = true) { client ->
+            client.select(raw)
+            client.expunge(oldDrafts(client, draft, raw))
+        }.await()
+        syncFolder(id, raw)
+    }
+
+    private fun oldDrafts(client: ImapClient, d: DraftRef, raw: String): Set<Long> =
+        client.searchHeader(OutgoingMessage.DRAFT_HEADER, d.id).toSet() + listOfNotNull(d.uid.takeIf { d.raw == raw })
+
+    /** Mi respuesta a ese mensaje, buscada en Enviados; null si no está. */
+    suspend fun findReply(item: MailItem, messageId: String): MailItem? = withContext(Dispatchers.IO) {
+        val raw = Special.SENT.find(store.folders().filter { it.account == item.account }.map { it.folder })?.raw ?: return@withContext null
+        val w = worker(item.account) ?: throw IOException("Account disabled")
+        val uid = w.submit(first = true) { client ->
+            client.select(raw)
+            client.repliesTo(messageId).maxOrNull()?.also { uid ->
+                if (store.message(item.account, raw, uid) == null) FolderSync(item.account, cache, store).fetch(client, raw, uid)
+            }
+        }.await()
+        uid?.let { store.message(item.account, raw, it) }?.let { MailItem(item.account, raw, it) }
     }
 
     /** Sigue aunque se cierre la pantalla; si falla, se avisa por [failures]. */

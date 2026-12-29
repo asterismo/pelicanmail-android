@@ -5,6 +5,7 @@
  */
 package io.github.asterismo.pelicanmail
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -23,5 +24,17 @@ class MainActivity : ComponentActivity() {
         setContent {
             PelicanTheme { PelicanMailApp(vm) }
         }
+        // Al recrearse por un giro llega el mismo pedido, que ya se atendió.
+        if (savedInstanceState == null) vm.handle(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        vm.handle(intent)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        vm.saveUnfinished()
     }
 }

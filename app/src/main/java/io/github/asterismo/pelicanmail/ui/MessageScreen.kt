@@ -74,12 +74,25 @@ fun MessageScreen(vm: MainViewModel, view: MessageView) {
             busy = view.state == MessageView.State.Loading,
         ) {
             val one = listOf(view.item)
+            if (ready != null) {
+                IconButton(onClick = { vm.answer(view, ready, MainViewModel.Answer.REPLY) }) {
+                    Icon(painterResource(R.drawable.ic_reply), contentDescription = stringResource(R.string.reply))
+                }
+            }
             IconButton(onClick = { vm.delete(one) { vm.pop() } }) {
                 Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete))
             }
             if (ready != null) {
                 OverflowMenu(
                     buildList {
+                        add(R.string.reply_all to { vm.answer(view, ready, MainViewModel.Answer.REPLY_ALL) })
+                        add(R.string.forward to { vm.answer(view, ready, MainViewModel.Answer.FORWARD) })
+                        val id = ready.headers.ids("Message-ID").firstOrNull()
+                        if ('R' in view.item.row.flags && id != null) add(R.string.see_my_reply to { vm.openReply(view.item, id) })
+                        val sender = ready.headers.addresses("From").firstOrNull()
+                        if (sender != null && vm.repo.addressBook.content.contact(sender.email) == null) {
+                            add(R.string.contact_add_sender to { vm.ask = Ask.EditContact(null, sender) })
+                        }
                         add(R.string.mark_unread to {
                             view.flag('S', false)
                             vm.pop()

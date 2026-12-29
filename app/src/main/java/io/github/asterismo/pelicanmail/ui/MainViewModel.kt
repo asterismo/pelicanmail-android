@@ -6,22 +6,37 @@
 package io.github.asterismo.pelicanmail.ui
 
 import android.app.Application
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.asterismo.pelicanmail.PelicanApp
+import io.github.asterismo.pelicanmail.R
 import io.github.asterismo.pelicanmail.data.FolderRow
 import io.github.asterismo.pelicanmail.data.MailItem
+import io.github.asterismo.pelicanmail.data.MailMessage
 import io.github.asterismo.pelicanmail.mail.Account
+import io.github.asterismo.pelicanmail.mail.Composition
 import io.github.asterismo.pelicanmail.mail.Special
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+import java.text.DateFormat
+import java.util.Date
+import kotlin.concurrent.thread
 
 /** Las pantallas de la app; la pila de «atrás» es una lista común. */
 sealed interface Screen {
@@ -31,11 +46,15 @@ sealed interface Screen {
     data class EditAccount(val form: AccountForm) : Screen
     data class Folder(val list: MessageList) : Screen
     data class Message(val view: MessageView) : Screen
+    data class Compose(val form: ComposeForm) : Screen
+    data class Contacts(val pick: ComposeForm?) : Screen
     data object Preferences : Screen
 }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     val repo = (app as PelicanApp).repo
+
+    private val unfinishedDir = File(app.filesDir, "redaccion")
 
     val stack = mutableStateListOf<Screen>(Screen.Home)
 
@@ -47,8 +66,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Lo que se le está preguntando a la persona, si hay algo. */
     var ask by mutableStateOf<Ask?>(null)
 
+    /** Cambios en la libreta que no pasan por un diálogo. */
+    var bookChanges by mutableIntStateOf(0)
+
     init {
         repo.syncAll()
+        unfinished()
     }
 
     fun push(s: Screen) {
@@ -57,7 +80,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun pop() {
         if (stack.size > 1) {
-            (stack.removeAt(stack.size - 1) as? Screen.EditAccount)?.form?.cancel()
+            val gone = stack.removeAt(stack.size - 1)
+            if (gone is Screen.EditAccount) gone.form.cancel()
+            if (gone is Screen.Compose) saveUnfinished()
         }
     }
 
@@ -69,6 +94,115 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun openFolder(account: String?, raw: String) {
         push(Screen.Folder(MessageList(repo, viewModelScope, account, raw)))
         if (account != null) repo.syncFolder(account, raw)
+    }
+
+    // --------------------------------------------------------------- redacción
+
+    /** Lo que se estaba escribiendo cuando el sistema cerró la app. */
+    private fun unfinished() {
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) { ComposeForm.load(unfinishedDir) }
+            for (s in saved) push(Screen.Compose(ComposeForm.restore(repo, viewModelScope, s)))
+        }
+    }
+
+    /** Guarda lo que se está escribiendo por si el sistema cierra la app. */
+    fun saveUnfinished() {
+        val open = stack.filterIsInstance<Screen.Compose>().map { it.form.snapshot() }
+        thread { ComposeForm.save(unfinishedDir, open) }
+    }
+
+    private fun defaultAccount(preferred: String? = null): Account? {
+        val all = repo.accounts.value.filter { it.enabled }
+        return all.firstOrNull { it.id == preferred } ?: all.firstOrNull { it.isDefault } ?: all.firstOrNull()
+    }
+
+    fun write(to: String = "", account: String? = null) {
+        val a = defaultAccount(account) ?: return
+        push(Screen.Compose(ComposeForm(repo, viewModelScope, a.id, Composition.blank(to, a.signature))))
+    }
+
+    enum class Answer { REPLY, REPLY_ALL, FORWARD }
+
+    fun answer(view: MessageView, m: MailMessage, how: Answer) {
+        val a = Composition.account(m.headers, repo.accounts.value, draft = false) ?: defaultAccount(view.item.account) ?: return
+        val words = words(m)
+        viewModelScope.launch {
+            val c = withContext(Dispatchers.Default) {
+                if (how == Answer.FORWARD) Composition.forward(m.part, m.text, a.signature, words)
+                else Composition.reply(m.part, m.text, how == Answer.REPLY_ALL, repo.ownAddresses, a.signature, words)
+            }
+            push(Screen.Compose(ComposeForm(repo, viewModelScope, a.id, c, replyTo = view.item.takeIf { how != Answer.FORWARD })))
+        }
+    }
+
+    private fun words(m: MailMessage): Composition.Words {
+        val c = getApplication<Application>()
+        val h = m.headers
+        val who = h.addresses("From").firstOrNull()?.toString() ?: h.text("From")
+        val date = h.date?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) } ?: h.text("Date")
+        return Composition.Words(
+            wrote = c.getString(R.string.wrote, date, who),
+            forwarded = c.getString(R.string.forwarded_message),
+            headers = listOf(
+                R.string.from to who, R.string.date to date, R.string.subject to h.text("Subject"),
+                R.string.to to h.addresses("To").joinToString(", "), R.string.cc to h.addresses("Cc").joinToString(", "),
+            ).filter { it.second.isNotBlank() }.map { (label, value) -> c.getString(label) + " " + value },
+        )
+    }
+
+    fun openDraft(item: MailItem) {
+        viewModelScope.launch {
+            try {
+                val m = repo.open(item) ?: return@launch
+                val a = Composition.account(m.headers, repo.accounts.value, draft = true)
+                val c = withContext(Dispatchers.Default) { Composition.draft(m.part, m.text) }
+                push(Screen.Compose(ComposeForm(repo, viewModelScope, a?.id ?: item.account, c, draft = item)))
+            } catch (e: IOException) {
+                notice(errorText(getApplication(), e))
+            }
+        }
+    }
+
+    fun openReply(item: MailItem, messageId: String) {
+        viewModelScope.launch {
+            try {
+                val reply = repo.findReply(item, messageId)
+                if (reply != null) openMessage(reply) else notice(getApplication<Application>().getString(R.string.reply_not_found))
+            } catch (e: IOException) {
+                notice(errorText(getApplication(), e))
+            }
+        }
+    }
+
+    private fun notice(text: String) = Toast.makeText(getApplication(), text, Toast.LENGTH_LONG).show()
+
+    /** Un enlace mailto o algo compartido desde otra app. Solo se abre la redacción: enviar es de la persona. */
+    fun handle(intent: Intent) {
+        val a = defaultAccount()
+        when (intent.action) {
+            Intent.ACTION_SENDTO, Intent.ACTION_VIEW -> {
+                val uri = intent.dataString ?: return
+                if (a == null) return notice(getApplication<Application>().getString(R.string.no_account))
+                Composition.mailto(uri, a.signature)?.let { push(Screen.Compose(ComposeForm(repo, viewModelScope, a.id, it))) }
+            }
+            Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE -> {
+                if (a == null) return notice(getApplication<Application>().getString(R.string.no_account))
+                val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+                val c = Composition(
+                    subject = intent.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty().replace(Regex("[\\r\\n]+"), " "),
+                    text = text + "\n" + Composition.signature(a.signature),
+                )
+                val form = ComposeForm(repo, viewModelScope, a.id, c)
+                push(Screen.Compose(form))
+                val uris = if (intent.action == Intent.ACTION_SEND) {
+                    listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+                } else {
+                    IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+                }
+                form.attach(getApplication(), uris)
+            }
+        }
     }
 
     fun openMessage(item: MailItem) = push(Screen.Message(MessageView(repo, viewModelScope, item)))

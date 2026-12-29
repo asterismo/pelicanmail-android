@@ -27,6 +27,42 @@ data class Address(val name: String, val email: String) {
     companion object {
         private fun quote(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
+        /** Una sola arroba, con algo de cada lado, y nada raro para un servidor. */
+        fun isValid(email: String): Boolean {
+            val domain = email.substringAfter('@', "")
+            return email.count { it == '@' } == 1 && !email.startsWith("@") && domain.isNotEmpty() &&
+                domain.none { it in "_,;" } && !domain.startsWith(".") && !domain.endsWith(".") && ".." !in domain &&
+                email.none { it <= ' ' || it == '\u007f' || it in "<>()[]\\,;:\"" }
+        }
+
+        /** Dónde empieza cada dirección de un campo que se está escribiendo. */
+        private fun starts(text: String): List<Int> {
+            val out = arrayListOf(0)
+            var quoted = false
+            text.forEachIndexed { i, c ->
+                if (c == '"') quoted = !quoted
+                if ((c == ',' || c == ';') && !quoted) out += i + 1
+            }
+            return out
+        }
+
+        /** Lo que se está escribiendo después de la última coma. */
+        fun lastToken(text: String): String = text.substring(starts(text).last())
+
+        /** El campo con la última dirección completada, listo para agregar otra. */
+        fun complete(text: String, insert: String): String {
+            val before = text.substring(0, starts(text).last()).trimEnd()
+            return (if (before.isEmpty()) "" else "$before ") + insert + ", "
+        }
+
+        /** Lo escrito que no es una dirección. */
+        fun invalid(text: String): List<String> {
+            val s = starts(text)
+            return s.mapIndexed { i, from -> text.substring(from, if (i + 1 < s.size) s[i + 1] - 1 else text.length).trim() }
+                .filter { it.isNotEmpty() }
+                .filter { t -> parseList(t).let { it.size != 1 || !isValid(it[0].email) } }
+        }
+
         fun parse(text: String): Address? = parseList(text).firstOrNull()
 
         /** Una lista de direcciones: con comillas, comentarios y grupos. Lo que no tiene @ se descarta. */

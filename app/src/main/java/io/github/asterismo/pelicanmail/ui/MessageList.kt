@@ -17,11 +17,13 @@ import io.github.asterismo.pelicanmail.mail.Flags
 import io.github.asterismo.pelicanmail.mail.MessageFilter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** La lista de una carpeta, con su filtro. Vive mientras la pantalla esté en la pila. */
 class MessageList(private val repo: MailRepository, private val scope: CoroutineScope, val account: String?, val raw: String) {
@@ -182,6 +184,7 @@ class MessageView(private val repo: MailRepository, private val scope: Coroutine
             state = try {
                 val m = repo.open(item)
                 if (m != null && !item.row.seen) flag('S', true)
+                if (m != null) withContext(Dispatchers.IO) { repo.addressBook.learn(m.headers.addresses("From"), repo.ownAddresses) }
                 if (m == null) State.Gone else State.Ready(m)
             } catch (e: CancellationException) {
                 throw e

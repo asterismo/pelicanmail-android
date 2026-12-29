@@ -33,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.asterismo.pelicanmail.R
 import io.github.asterismo.pelicanmail.data.MailItem
+import io.github.asterismo.pelicanmail.mail.Address
 import io.github.asterismo.pelicanmail.mail.FolderOps
 import io.github.asterismo.pelicanmail.mail.FolderTree
 import io.github.asterismo.pelicanmail.mail.ImapFolder
@@ -47,6 +48,14 @@ sealed interface Ask {
 
     /** Un nombre de carpeta: no puede llevar el separador ni estar en [taken]. */
     class FolderName(val renaming: Boolean, val initial: String, val delimiter: Char?, val taken: Set<String>, val action: (String) -> Unit) : Ask
+
+    class NoSubject(val action: () -> Unit) : Ask
+    class LeaveCompose(val save: () -> Unit, val discard: () -> Unit) : Ask
+
+    /** [old] es null para agregar uno. */
+    class EditContact(val old: String?, val address: Address) : Ask
+    class EditGroup(val old: String?, val name: String, val members: String) : Ask
+    class DeleteContact(val name: String, val action: () -> Unit) : Ask
 
     class PickFolder(val items: List<MailItem>, val move: Boolean, val done: () -> Unit) : Ask
 }
@@ -129,6 +138,35 @@ fun AskDialog(vm: MainViewModel, ask: Ask) {
             stringResource(R.string.folder_merge_title, ask.name), stringResource(R.string.folder_merge_text, ask.name),
             R.string.folder_merge_button, ::close, ask.action,
         )
+        is Ask.NoSubject -> Confirm(
+            stringResource(R.string.no_subject_title), null, R.string.send_anyway, ::close, ask.action,
+        )
+        is Ask.LeaveCompose -> AlertDialog(
+            onDismissRequest = ::close,
+            title = { Text(stringResource(R.string.save_draft_title)) },
+            text = { Text(stringResource(R.string.save_draft_text)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        close()
+                        ask.save()
+                    },
+                ) { Text(stringResource(R.string.save_draft)) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        close()
+                        ask.discard()
+                    },
+                ) { Text(stringResource(R.string.discard)) }
+            },
+        )
+        is Ask.DeleteContact -> Confirm(
+            stringResource(R.string.contact_delete_title, ask.name), null, R.string.delete, ::close, ask.action,
+        )
+        is Ask.EditContact -> ContactDialog(vm, ask, ::close)
+        is Ask.EditGroup -> GroupDialog(vm, ask, ::close)
         is Ask.FolderName -> NameDialog(ask, ::close)
         is Ask.PickFolder -> PickDialog(vm, ask, ::close)
     }

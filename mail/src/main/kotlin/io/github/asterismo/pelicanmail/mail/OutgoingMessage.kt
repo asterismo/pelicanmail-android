@@ -23,6 +23,8 @@ class OutgoingMessage(
     /** Los «<…>» del mensaje que se responde. */
     val inReplyTo: String? = null,
     val references: List<String> = emptyList(),
+    /** Identifica las versiones del mismo borrador; solo va en la copia de Borradores. */
+    val draftId: String? = null,
     val date: OffsetDateTime = OffsetDateTime.now(),
     val messageId: String = newId(from.email),
 ) {
@@ -47,6 +49,7 @@ class OutgoingMessage(
         // Los hilos muy largos se recortan: el primero y los últimos alcanzan para armarlos.
         val refs = if (references.size > 20) references.take(1) + references.takeLast(19) else references
         if (refs.isNotEmpty()) h.header("References", refs.joinToString(" "))
+        draftId?.let { h.header(DRAFT_HEADER, it) }
         h.header("User-Agent", "PelicanMail (Android)")
         h.header("MIME-Version", "1.0")
         return h.toString().toByteArray() + entity
@@ -79,6 +82,7 @@ class OutgoingMessage(
     }
 
     companion object {
+        const val DRAFT_HEADER = "X-PelicanMail-Draft"
         private val TYPE = Regex("""[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+""")
         private val random = SecureRandom()
 

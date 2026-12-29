@@ -296,6 +296,9 @@ class ImapClient(
         else command("UID SEARCH CHARSET UTF-8 BODY ", text.toByteArray()),
     )
 
+    fun searchHeader(name: String, value: String): List<Long> =
+        uidsOf(command("UID SEARCH HEADER $name ", value.toByteArray()))
+
     /** Los mensajes que responden a ese Message-ID. */
     fun repliesTo(messageId: String): List<Long> {
         val id = messageId.toByteArray()

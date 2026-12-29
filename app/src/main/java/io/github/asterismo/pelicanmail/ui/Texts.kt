@@ -14,10 +14,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.github.asterismo.pelicanmail.R
 import io.github.asterismo.pelicanmail.data.AccountState
+import io.github.asterismo.pelicanmail.data.CopyException
 import io.github.asterismo.pelicanmail.data.NoPasswordException
 import io.github.asterismo.pelicanmail.mail.ImapAuthException
 import io.github.asterismo.pelicanmail.mail.ImapFolder
 import io.github.asterismo.pelicanmail.mail.SmtpAuthException
+import io.github.asterismo.pelicanmail.mail.SmtpRecipientException
 import io.github.asterismo.pelicanmail.mail.SyncPhase
 import io.github.asterismo.pelicanmail.mail.UntrustedCertificateException
 import java.net.ConnectException
@@ -36,9 +38,11 @@ fun errorText(e: Throwable): String {
 }
 
 fun errorText(c: Context, e: Throwable): String = when (e) {
+    is CopyException -> c.getString(R.string.error_copy, errorText(c, e.cause))
     is NoPasswordException -> c.getString(R.string.error_no_password)
     is ImapAuthException, is SmtpAuthException -> c.getString(R.string.error_auth, e.message.orEmpty())
     is UntrustedCertificateException -> c.getString(R.string.error_certificate, e.host)
+    is SmtpRecipientException -> c.getString(R.string.error_recipient, e.address, e.message.orEmpty())
     is UnknownHostException -> c.getString(R.string.error_unknown_host)
     is SocketTimeoutException -> c.getString(R.string.error_timeout)
     is ConnectException, is NoRouteToHostException -> c.getString(R.string.error_connect)

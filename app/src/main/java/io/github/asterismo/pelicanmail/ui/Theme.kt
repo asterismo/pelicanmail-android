@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -157,6 +158,13 @@ fun ClickCard(
 fun AddButton(modifier: Modifier = Modifier, description: String, onClick: () -> Unit) {
     FloatingActionButton(onClick = onClick, modifier = modifier.padding(16.dp)) {
         Icon(Icons.Filled.Add, contentDescription = description)
+    }
+}
+
+@Composable
+fun WriteButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    FloatingActionButton(onClick = onClick, modifier = modifier.padding(16.dp)) {
+        Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.write))
     }
 }
 

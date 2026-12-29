@@ -8,6 +8,7 @@ package io.github.asterismo.pelicanmail.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -65,55 +66,65 @@ fun FolderScreen(vm: MainViewModel, list: MessageList) {
     val outgoing = remember(mine) {
         list.raw in listOfNotNull(Special.SENT.find(mine)?.raw, Special.DRAFTS.find(mine)?.raw)
     }
+    val drafts = remember(mine) { Special.DRAFTS.find(mine)?.raw }
     LaunchedEffect(changes) { list.reload() }
     BackHandler(enabled = list.filtering) { list.closeFilter() }
     BackHandler(enabled = list.selected.isNotEmpty()) { list.clearSelection() }
 
-    Column(Modifier.fillMaxSize().imePadding()) {
-        if (list.selected.isNotEmpty()) SelectionBar(vm, list) else AppBar(
-            title = if (list.account == null) stringResource(R.string.all_inboxes) else folder?.let { folderName(it) }.orEmpty(),
-            subtitle = accounts.firstOrNull { it.id == list.account }?.name,
-            onBack = { vm.pop() },
-        ) {
-            IconButton(onClick = { if (list.filtering) list.closeFilter() else list.openFilter() }) {
-                Icon(
-                    if (list.filtering) Icons.Filled.Close else Icons.Filled.Search,
-                    contentDescription = stringResource(if (list.filtering) R.string.filter_clear else R.string.filter),
-                )
-            }
-            IconButton(onClick = { list.refresh() }) {
-                Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.refresh))
-            }
-            if (folder != null && list.account != null) OverflowMenu(vm.folderMenu(list.account, folder, mine) { vm.pop() })
-        }
-        if (list.filtering) FilterBar(list)
-        for (a in accounts) {
-            if (a.id == list.account || (list.account == null && a.enabled)) {
-                StateLine(states[a.id], Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-            }
-        }
-        val items = list.items
-        when {
-            items == null -> Loading()
-            items.isEmpty() && list.searching -> Loading()
-            items.isEmpty() -> EmptyState(stringResource(if (list.text.isBlank()) R.string.folder_empty else R.string.filter_nothing))
-            else -> {
-                val nearEnd by remember(items.size) {
-                    derivedStateOf { (list.scroll.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) > items.size - 30 }
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().imePadding()) {
+            if (list.selected.isNotEmpty()) SelectionBar(vm, list) else AppBar(
+                title = if (list.account == null) stringResource(R.string.all_inboxes) else folder?.let { folderName(it) }.orEmpty(),
+                subtitle = accounts.firstOrNull { it.id == list.account }?.name,
+                onBack = { vm.pop() },
+            ) {
+                IconButton(onClick = { if (list.filtering) list.closeFilter() else list.openFilter() }) {
+                    Icon(
+                        if (list.filtering) Icons.Filled.Close else Icons.Filled.Search,
+                        contentDescription = stringResource(if (list.filtering) R.string.filter_clear else R.string.filter),
+                    )
                 }
-                LaunchedEffect(nearEnd, items.size) { if (nearEnd) list.more() }
-                LazyColumn(state = list.scroll, contentPadding = PaddingValues(12.dp), verticalArrangement = ListSpacing) {
-                    items(items, key = { "${it.account}/${it.row.uid}" }) { item ->
-                        MessageCard(
-                            item.row, outgoing,
-                            place = if (list.account == null) accounts.firstOrNull { it.id == item.account }?.name else null,
-                            selected = list.isSelected(item),
-                            onLongClick = { list.select(item) },
-                        ) { if (list.selected.isEmpty()) vm.openMessage(item) else list.select(item) }
+                IconButton(onClick = { list.refresh() }) {
+                    Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.refresh))
+                }
+                if (folder != null && list.account != null) OverflowMenu(vm.folderMenu(list.account, folder, mine) { vm.pop() })
+            }
+            if (list.filtering) FilterBar(list)
+            for (a in accounts) {
+                if (a.id == list.account || (list.account == null && a.enabled)) {
+                    StateLine(states[a.id], Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                }
+            }
+            val items = list.items
+            when {
+                items == null -> Loading()
+                items.isEmpty() && list.searching -> Loading()
+                items.isEmpty() -> EmptyState(stringResource(if (list.text.isBlank()) R.string.folder_empty else R.string.filter_nothing))
+                else -> {
+                    val nearEnd by remember(items.size) {
+                        derivedStateOf { (list.scroll.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) > items.size - 30 }
+                    }
+                    LaunchedEffect(nearEnd, items.size) { if (nearEnd) list.more() }
+                    LazyColumn(state = list.scroll, contentPadding = PaddingValues(12.dp, 12.dp, 12.dp, 88.dp), verticalArrangement = ListSpacing) {
+                        items(items, key = { "${it.account}/${it.row.uid}" }) { item ->
+                            MessageCard(
+                                item.row, outgoing,
+                                place = if (list.account == null) accounts.firstOrNull { it.id == item.account }?.name else null,
+                                selected = list.isSelected(item),
+                                onLongClick = { list.select(item) },
+                            ) { 
+                                when {
+                                    list.selected.isNotEmpty() -> list.select(item)
+                                    list.raw == drafts -> vm.openDraft(item)
+                                    else -> vm.openMessage(item)
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
+        if (!list.filtering) WriteButton(Modifier.align(Alignment.BottomEnd)) { vm.write(account = list.account) }
     }
 }
 

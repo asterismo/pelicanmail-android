@@ -100,6 +100,8 @@ fun HomeScreen(vm: MainViewModel) {
                 }
                 OverflowMenu(
                     listOf(
+                        R.string.account_add to { vm.addAccount() },
+                        R.string.address_book to { vm.push(Screen.Contacts(null)) },
                         R.string.preferences to { vm.push(Screen.Preferences) },
                         R.string.log to { vm.push(Screen.Log) },
                         R.string.about to { vm.push(Screen.About) },
@@ -127,7 +129,11 @@ fun HomeScreen(vm: MainViewModel) {
                 }
             }
         }
-        AddButton(Modifier.align(Alignment.BottomEnd), stringResource(R.string.account_add)) { vm.addAccount() }
+        if (accounts.any { it.enabled }) {
+            WriteButton(Modifier.align(Alignment.BottomEnd)) { vm.write() }
+        } else {
+            AddButton(Modifier.align(Alignment.BottomEnd), stringResource(R.string.account_add)) { vm.addAccount() }
+        }
     }
 }
 
