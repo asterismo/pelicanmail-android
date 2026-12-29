@@ -21,9 +21,11 @@ import io.github.asterismo.pelicanmail.mail.Account
 import io.github.asterismo.pelicanmail.mail.Address
 import io.github.asterismo.pelicanmail.mail.Composition
 import io.github.asterismo.pelicanmail.mail.KeyFile
+import io.github.asterismo.pelicanmail.mail.LockedKeyException
 import io.github.asterismo.pelicanmail.mail.MessageRow
 import io.github.asterismo.pelicanmail.mail.OutgoingFile
 import io.github.asterismo.pelicanmail.mail.OutgoingMessage
+import io.github.asterismo.pelicanmail.mail.PgpKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -71,6 +73,8 @@ class ComposeForm(
     var text by mutableStateOf(TextFieldValue(start.text, TextRange(0)))
     val files = mutableStateListOf<OutgoingFile>().apply { addAll(start.files) }
     val isReply = replyTo != null
+    var sign by mutableStateOf(start.sign)
+    var encrypt by mutableStateOf(start.encrypt)
 
     private val inReplyTo = start.inReplyTo
     private val references = start.references
@@ -81,7 +85,7 @@ class ComposeForm(
     val busy: Boolean get() = state == State.SENDING || state == State.SAVING
     val modified: Boolean get() = content() != initial
 
-    private fun content() = listOf(to.text, cc.text, bcc.text, subject, text.text, files.size)
+    private fun content() = listOf(to.text, cc.text, bcc.text, subject, text.text, files.size, sign, encrypt)
 
     private fun sender(): Account? = repo.accounts.value.firstOrNull { it.id == account }
 
@@ -112,6 +116,19 @@ class ComposeForm(
         }
     }
 
+    /** Adjunta la clave pública de quien escribe, para que le puedan cifrar y comprobar su firma. */
+    fun attachKey(none: () -> Unit) {
+        val email = sender()?.email ?: return
+        scope.launch {
+            val f = repo.withKeys { r ->
+                r.forSigning(email)?.let { k ->
+                    OutgoingFile("0x${k.shortId}.asc", "application/pgp-keys", r.export(k.fingerprint).orEmpty().toByteArray())
+                }
+            }
+            if (f != null) files += f else none()
+        }
+    }
+
     fun send(confirmed: Boolean, ask: (Ask) -> Unit) {
         problem = null
         val bad = listOf(to, cc, bcc).flatMap { Address.invalid(it.text) }.firstOrNull()
@@ -120,7 +137,7 @@ class ComposeForm(
             return
         }
         val a = sender() ?: return
-        val m = message(a)
+        val m = message(a, asDraft = false)
         if (m.recipients.isEmpty()) {
             problem = Problem.NoRecipients
             return
@@ -129,20 +146,24 @@ class ComposeForm(
             ask(Ask.NoSubject { send(true, ask) })
             return
         }
-        run(State.SENDING, isDraft = false) { repo.send(a, m, replyTo, if (saved) ref() else null) }
+        run(State.SENDING, isDraft = false, locked = { key -> ask(Ask.Passphrase(key) { send(true, ask) }) }) {
+            repo.send(a, m, replyTo, if (saved) ref() else null, sign, encrypt)
+        }
     }
 
     fun saveDraft(close: Boolean) {
         problem = null
         val a = sender() ?: return
         run(State.SAVING, isDraft = true, after = if (close) State.DONE else State.EDITING) {
-            repo.saveDraft(a, message(a), ref())
+            repo.saveDraft(a, message(a, asDraft = true), ref())
             saved = true
             initial = content()
         }
     }
 
-    private fun run(during: State, isDraft: Boolean, after: State = State.DONE, block: suspend () -> Unit) {
+    private fun run(
+        during: State, isDraft: Boolean, after: State = State.DONE, locked: (PgpKey) -> Unit = {}, block: suspend () -> Unit,
+    ) {
         state = during
         scope.launch {
             state = try {
@@ -150,6 +171,9 @@ class ComposeForm(
                 after
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: LockedKeyException) {
+                locked(e.key)
+                State.EDITING
             } catch (e: Exception) {
                 problem = Problem.Failed(isDraft, e)
                 State.EDITING
@@ -159,11 +183,12 @@ class ComposeForm(
 
     private fun ref() = DraftRef(draftId, draft?.takeIf { it.account == account }?.raw, draft?.takeIf { it.account == account }?.row?.uid)
 
-    private fun message(a: Account) = OutgoingMessage(
+    private fun message(a: Account, asDraft: Boolean) = OutgoingMessage(
         from = Address(a.fullName, a.email),
         to = Address.parseList(to.text), cc = Address.parseList(cc.text), bcc = Address.parseList(bcc.text),
         subject = subject.trim(), text = text.text, files = files.toList(),
-        inReplyTo = inReplyTo, references = references, draftId = draftId,
+        inReplyTo = inReplyTo, references = references,
+        draftId = draftId.takeIf { asDraft }, draftSign = sign, draftEncrypt = encrypt,
     )
 
     // ------------------------------------------------- por si se cierra la app
@@ -172,7 +197,7 @@ class ComposeForm(
 
     fun snapshot() = Snapshot(
         account,
-        Composition(to.text, cc.text, bcc.text, subject, text.text, files.toList(), inReplyTo, references, draftId),
+        Composition(to.text, cc.text, bcc.text, subject, text.text, files.toList(), inReplyTo, references, draftId, sign, encrypt),
         replyTo, draft,
     )
 
@@ -218,6 +243,8 @@ class ComposeForm(
                     "cuenta" to s.account, "para" to c.to, "cc" to c.cc, "cco" to c.bcc, "asunto" to c.subject, "texto" to c.text,
                     "responde" to c.inReplyTo.orEmpty(), "referencias" to c.references.joinToString(" "), "borrador" to c.draftId.orEmpty(),
                 )) kf.set(G, k, v)
+                kf.set(G, "firmar", c.sign)
+                kf.set(G, "cifrar", c.encrypt)
                 item(kf, "respuesta", s.replyTo)
                 item(kf, "original", s.draft)
                 c.files.forEachIndexed { n, f ->
@@ -251,6 +278,7 @@ class ComposeForm(
                 Composition(
                     s("para"), s("cc"), s("cco"), s("asunto"), s("texto"), files, s("responde").ifEmpty { null },
                     s("referencias").split(' ').filter { it.isNotEmpty() }, s("borrador").ifEmpty { null },
+                    kf.boolean(G, "firmar") ?: false, kf.boolean(G, "cifrar") ?: false,
                 ),
                 item(kf, "respuesta"), item(kf, "original"),
             )

@@ -168,8 +168,16 @@ class MessageView(private val repo: MailRepository, private val scope: Coroutine
     /** El adjunto que espera que se elija dónde guardarlo. */
     var saving: MailMessage.Attachment? = null
 
+    /** Las claves con las que se abrió: si cambian, hay que volver a mirar la firma. */
+    private var keys = repo.keys.value
+
     init {
         load()
+    }
+
+    fun keysChanged() {
+        val m = (state as? State.Ready)?.message ?: return
+        if (m.pgp != null && keys !== repo.keys.value) load()
     }
 
     fun flag(letter: Char, on: Boolean) {
@@ -180,6 +188,7 @@ class MessageView(private val repo: MailRepository, private val scope: Coroutine
 
     fun load() {
         state = State.Loading
+        keys = repo.keys.value
         scope.launch {
             state = try {
                 val m = repo.open(item)

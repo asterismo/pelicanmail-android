@@ -18,6 +18,8 @@ import io.github.asterismo.pelicanmail.data.CopyException
 import io.github.asterismo.pelicanmail.data.NoPasswordException
 import io.github.asterismo.pelicanmail.mail.ImapAuthException
 import io.github.asterismo.pelicanmail.mail.ImapFolder
+import io.github.asterismo.pelicanmail.mail.MissingKeysException
+import io.github.asterismo.pelicanmail.mail.NoSigningKeyException
 import io.github.asterismo.pelicanmail.mail.SmtpAuthException
 import io.github.asterismo.pelicanmail.mail.SmtpRecipientException
 import io.github.asterismo.pelicanmail.mail.SyncPhase
@@ -39,6 +41,8 @@ fun errorText(e: Throwable): String {
 
 fun errorText(c: Context, e: Throwable): String = when (e) {
     is CopyException -> c.getString(R.string.error_copy, errorText(c, e.cause))
+    is MissingKeysException -> c.getString(R.string.error_missing_keys, e.emails.joinToString(", "))
+    is NoSigningKeyException -> c.getString(R.string.error_no_signing_key, e.email)
     is NoPasswordException -> c.getString(R.string.error_no_password)
     is ImapAuthException, is SmtpAuthException -> c.getString(R.string.error_auth, e.message.orEmpty())
     is UntrustedCertificateException -> c.getString(R.string.error_certificate, e.host)

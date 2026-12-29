@@ -102,6 +102,7 @@ fun HomeScreen(vm: MainViewModel) {
                     listOf(
                         R.string.account_add to { vm.addAccount() },
                         R.string.address_book to { vm.push(Screen.Contacts(null)) },
+                        R.string.keys to { vm.push(Screen.Keys) },
                         R.string.preferences to { vm.push(Screen.Preferences) },
                         R.string.log to { vm.push(Screen.Log) },
                         R.string.about to { vm.push(Screen.About) },

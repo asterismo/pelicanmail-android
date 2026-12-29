@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -68,12 +69,13 @@ fun ComposeScreen(vm: MainViewModel, form: ComposeForm) {
     val context = LocalContext.current
     val accounts by vm.repo.accounts.collectAsState()
     val prefs by vm.repo.prefs.reading.collectAsState()
+    val keys by vm.repo.keys.collectAsState()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { form.attach(context, it) }
     val focus = remember { FocusRequester() }
     fun leave() {
         when {
             form.busy -> Unit
-            form.modified -> vm.ask = Ask.LeaveCompose(save = { form.saveDraft(close = true) }, discard = { vm.pop() })
+            form.modified -> vm.ask = Ask.LeaveCompose(form.encrypt, save = { form.saveDraft(close = true) }, discard = { vm.pop() })
             else -> vm.pop()
         }
     }
@@ -103,6 +105,7 @@ fun ComposeScreen(vm: MainViewModel, form: ComposeForm) {
                     listOf(
                         R.string.save_draft to { form.saveDraft(close = false) },
                         R.string.address_book to { vm.push(Screen.Contacts(form)) },
+                        R.string.key_attach to { form.attachKey { vm.notice(context.getString(R.string.key_attach_none)) } },
                     ),
                 )
             }
@@ -136,6 +139,13 @@ fun ComposeScreen(vm: MainViewModel, form: ComposeForm) {
                 label = { Text(stringResource(R.string.filter_subject)) },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
+            // Sin claves no molestan, salvo que se responda algo cifrado.
+            if (keys.isNotEmpty() || form.sign || form.encrypt) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(form.sign, { form.sign = !form.sign }, { Text(stringResource(R.string.pgp_sign)) }, enabled = !form.busy)
+                    FilterChip(form.encrypt, { form.encrypt = !form.encrypt }, { Text(stringResource(R.string.pgp_encrypt)) }, enabled = !form.busy)
+                }
+            }
             for (f in form.files) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(painterResource(R.drawable.ic_attach), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)

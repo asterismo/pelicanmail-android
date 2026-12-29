@@ -153,6 +153,15 @@ class MimePart(
         }.toList()
     }
 
+    /** Este contenido, sacado de adentro de [outer], con los encabezados de aquel. */
+    fun within(outer: MimePart): MimePart {
+        fun content(h: Pair<String, String>) = h.first.startsWith("Content-", ignoreCase = true)
+        // Algunos programas cifran el asunto verdadero y afuera ponen uno cualquiera.
+        val subject = headers.list.filter { it.first.equals("Subject", ignoreCase = true) }.take(1)
+        val kept = outer.headers.list.filterNot { content(it) || (subject.isNotEmpty() && it.first.equals("Subject", ignoreCase = true)) }
+        return MimePart(Headers(kept + subject + headers.list.filter { content(it) }), raw, bodyStart, parts)
+    }
+
     /** La imagen que el HTML pide como «cid:…». */
     fun inline(cid: String): MimePart? = walk().firstOrNull { it.contentId == cid }
 

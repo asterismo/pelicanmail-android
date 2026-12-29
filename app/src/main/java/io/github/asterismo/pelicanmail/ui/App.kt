@@ -43,6 +43,7 @@ fun PelicanMailApp(vm: MainViewModel) {
                 is Screen.Message -> MessageScreen(vm, screen.view)
                 is Screen.Compose -> ComposeScreen(vm, screen.form)
                 is Screen.Contacts -> ContactsScreen(vm, screen.pick)
+                Screen.Keys -> KeysScreen(vm)
                 Screen.Preferences -> PreferencesScreen(vm)
             }
         }

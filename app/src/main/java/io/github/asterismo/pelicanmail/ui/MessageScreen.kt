@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -64,6 +65,8 @@ fun MessageScreen(vm: MainViewModel, view: MessageView) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val accounts by vm.repo.accounts.collectAsState()
+    val keys by vm.repo.keys.collectAsState()
+    LaunchedEffect(keys) { view.keysChanged() }
     val ready = (view.state as? MessageView.State.Ready)?.message
 
     Column(Modifier.fillMaxSize()) {
@@ -102,7 +105,8 @@ fun MessageScreen(vm: MainViewModel, view: MessageView) {
                         add(R.string.move_to to { vm.ask = Ask.PickFolder(one, move = true) { vm.pop() } })
                         add(R.string.copy_to to { vm.ask = Ask.PickFolder(one, move = false) {} })
                         add((if (view.details) R.string.details_hide else R.string.details_show) to { view.details = !view.details })
-                        if (ready.html != null) {
+                        // Un navegador pediría las imágenes remotas, y con eso podría salir algo de lo descifrado.
+                        if (ready.html != null && !ready.encrypted) {
                             add(R.string.open_in_browser to { scope.launch { Outside.openInBrowser(context, ready) } })
                         }
                     },
@@ -116,24 +120,24 @@ fun MessageScreen(vm: MainViewModel, view: MessageView) {
                 Notice(errorText(s.error), bad = true)
                 Button(onClick = { view.load() }) { Text(stringResource(R.string.retry)) }
             }
-            is MessageView.State.Ready -> Body(view, s.message)
+            is MessageView.State.Ready -> Body(vm, view, s.message)
         }
     }
 }
 
 @Composable
-private fun Body(view: MessageView, m: MailMessage) {
+private fun Body(vm: MainViewModel, view: MessageView, m: MailMessage) {
     val prefs by view.prefs.collectAsState()
     if (view.asHtml && m.html != null) {
         // El visor desplaza solo: el resto queda fijo arriba, sin comerse la pantalla.
         Column(Modifier.fillMaxSize()) {
-            Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) { Head(view, m) }
+            Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) { Head(vm, view, m) }
             HtmlView(m, Modifier.fillMaxWidth().weight(1f))
         }
     } else {
         SelectionContainer {
             LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp)) {
-                item { Head(view, m) }
+                item { Head(vm, view, m) }
                 items(m.chunks) { chunk ->
                     Text(
                         withLinks(chunk),
@@ -148,7 +152,7 @@ private fun Body(view: MessageView, m: MailMessage) {
 }
 
 @Composable
-private fun Head(view: MessageView, m: MailMessage) {
+private fun Head(vm: MainViewModel, view: MessageView, m: MailMessage) {
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         val h = m.headers
         Text(h.text("Subject").ifBlank { stringResource(R.string.no_subject) }, style = MaterialTheme.typography.titleLarge)
@@ -166,6 +170,7 @@ private fun Head(view: MessageView, m: MailMessage) {
             Header(R.string.mail_program, h.text("User-Agent").ifEmpty { h.text("X-Mailer") }, 2)
             Header(R.string.message_id, h.text("Message-ID"), 3)
         }
+        m.pgp?.let { PgpBar(vm, view, m, it) }
         if (m.html != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(!view.asHtml, { view.asHtml = false }, { Text(stringResource(R.string.view_text)) })
@@ -175,7 +180,7 @@ private fun Head(view: MessageView, m: MailMessage) {
                 Text(stringResource(R.string.remote_blocked), style = MaterialTheme.typography.bodySmall)
             }
         }
-        if (m.attachments.isNotEmpty()) Attachments(view, m)
+        if (m.attachments.isNotEmpty() && m.pgp?.error == null) Attachments(vm, view, m)
         HorizontalDivider(Modifier.padding(top = 4.dp))
     }
 }
@@ -195,7 +200,7 @@ private fun Header(label: Int, value: String, maxLines: Int) {
 }
 
 @Composable
-private fun Attachments(view: MessageView, m: MailMessage) {
+private fun Attachments(vm: MainViewModel, view: MessageView, m: MailMessage) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val saveOne = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
@@ -215,6 +220,9 @@ private fun Attachments(view: MessageView, m: MailMessage) {
                 Icon(painterResource(R.drawable.ic_attach), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                 Text(Outside.name(a.part), Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(sizeText(a.size), style = MaterialTheme.typography.bodySmall)
+            }
+            if (a.part.type == "application/pgp-keys" || Outside.name(a.part).endsWith(".asc", ignoreCase = true)) {
+                TextButton(onClick = { vm.importKeys { a.part.bytes() } }) { Text(stringResource(R.string.key_import_short)) }
             }
             TextButton(
                 onClick = {

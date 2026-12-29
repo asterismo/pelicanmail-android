@@ -16,6 +16,8 @@ data class Composition(
     val inReplyTo: String? = null,
     val references: List<String> = emptyList(),
     val draftId: String? = null,
+    val sign: Boolean = false,
+    val encrypt: Boolean = false,
 ) {
     /** Las palabras que van en el texto, en el idioma de quien escribe. */
     class Words(
@@ -61,6 +63,7 @@ data class Composition(
             return Composition(
                 to = list("To"), cc = list("Cc"), bcc = list("Bcc"), subject = h.text("Subject"), text = body.trimEnd('\n'), files = files(m),
                 inReplyTo = h.ids("In-Reply-To").firstOrNull(), references = h.ids("References"), draftId = h[OutgoingMessage.DRAFT_HEADER]?.trim(),
+                sign = "sign" in h[OutgoingMessage.CRYPTO_HEADER].orEmpty(), encrypt = "encrypt" in h[OutgoingMessage.CRYPTO_HEADER].orEmpty(),
             )
         }
 

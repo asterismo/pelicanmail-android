@@ -28,11 +28,7 @@ class Secrets(private val file: File, private val alias: String = "pelicanmail")
         if (value.isNullOrEmpty()) {
             kf.remove(account, kind)
         } else {
-            val c = Cipher.getInstance(TRANSFORMATION)
-            c.init(Cipher.ENCRYPT_MODE, key())
-            c.updateAAD("$account/$kind".toByteArray())
-            val data = c.iv + c.doFinal(value.toByteArray())
-            kf.set(account, kind, Base64.encodeToString(data, Base64.NO_WRAP))
+            kf.set(account, kind, Base64.encodeToString(seal(value.toByteArray(), "$account/$kind"), Base64.NO_WRAP))
         }
         kf.save(file)
     }
@@ -40,11 +36,7 @@ class Secrets(private val file: File, private val alias: String = "pelicanmail")
     @Synchronized
     fun get(account: String, kind: String): String? = try {
         KeyFile.load(file).string(account, kind)?.let { text ->
-            val data = Base64.decode(text, Base64.NO_WRAP)
-            val c = Cipher.getInstance(TRANSFORMATION)
-            c.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, data, 0, IV_SIZE))
-            c.updateAAD("$account/$kind".toByteArray())
-            String(c.doFinal(data, IV_SIZE, data.size - IV_SIZE))
+            String(unseal(Base64.decode(text, Base64.NO_WRAP), "$account/$kind"))
         }
     } catch (_: Exception) {
         // El Keystore falla con excepciones de todo tipo; para quien pregunta, no hay contraseña.
@@ -56,6 +48,23 @@ class Secrets(private val file: File, private val alias: String = "pelicanmail")
         val kf = KeyFile.load(file)
         kf.remove(account)
         kf.save(file)
+    }
+
+    /** Cifra [data]; solo se puede abrir diciendo el mismo [use]. */
+    @Synchronized
+    fun seal(data: ByteArray, use: String): ByteArray {
+        val c = Cipher.getInstance(TRANSFORMATION)
+        c.init(Cipher.ENCRYPT_MODE, key())
+        c.updateAAD(use.toByteArray())
+        return c.iv + c.doFinal(data)
+    }
+
+    @Synchronized
+    fun unseal(data: ByteArray, use: String): ByteArray {
+        val c = Cipher.getInstance(TRANSFORMATION)
+        c.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, data, 0, IV_SIZE))
+        c.updateAAD(use.toByteArray())
+        return c.doFinal(data, IV_SIZE, data.size - IV_SIZE)
     }
 
     private fun key(): SecretKey {
@@ -75,6 +84,7 @@ class Secrets(private val file: File, private val alias: String = "pelicanmail")
     companion object {
         const val INCOMING = "entrada"
         const val OUTGOING = "smtp"
+        const val PASSPHRASE = "openpgp"
         private const val PROVIDER = "AndroidKeyStore"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val IV_SIZE = 12

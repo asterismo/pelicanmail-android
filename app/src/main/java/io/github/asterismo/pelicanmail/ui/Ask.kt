@@ -37,6 +37,7 @@ import io.github.asterismo.pelicanmail.mail.Address
 import io.github.asterismo.pelicanmail.mail.FolderOps
 import io.github.asterismo.pelicanmail.mail.FolderTree
 import io.github.asterismo.pelicanmail.mail.ImapFolder
+import io.github.asterismo.pelicanmail.mail.PgpKey
 
 /** Una pregunta en un diálogo. [action] corre solo si se acepta. */
 sealed interface Ask {
@@ -50,7 +51,14 @@ sealed interface Ask {
     class FolderName(val renaming: Boolean, val initial: String, val delimiter: Char?, val taken: Set<String>, val action: (String) -> Unit) : Ask
 
     class NoSubject(val action: () -> Unit) : Ask
-    class LeaveCompose(val save: () -> Unit, val discard: () -> Unit) : Ask
+    class LeaveCompose(val encrypt: Boolean, val save: () -> Unit, val discard: () -> Unit) : Ask
+
+    /** La frase de una clave; [action] corre cuando es la correcta. */
+    class Passphrase(val key: PgpKey, val action: () -> Unit) : Ask
+    class VerifyKey(val key: PgpKey) : Ask
+    class DeleteKey(val key: PgpKey) : Ask
+    class ExportSecretKey(val key: PgpKey, val action: () -> Unit) : Ask
+    data object NewKey : Ask
 
     /** [old] es null para agregar uno. */
     class EditContact(val old: String?, val address: Address) : Ask
@@ -144,7 +152,7 @@ fun AskDialog(vm: MainViewModel, ask: Ask) {
         is Ask.LeaveCompose -> AlertDialog(
             onDismissRequest = ::close,
             title = { Text(stringResource(R.string.save_draft_title)) },
-            text = { Text(stringResource(R.string.save_draft_text)) },
+            text = { Text(stringResource(R.string.save_draft_text) + if (ask.encrypt) "\n\n" + stringResource(R.string.draft_unencrypted) else "") },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -162,6 +170,16 @@ fun AskDialog(vm: MainViewModel, ask: Ask) {
                 ) { Text(stringResource(R.string.discard)) }
             },
         )
+        is Ask.Passphrase -> PassphraseDialog(vm, ask, ::close)
+        is Ask.VerifyKey -> VerifyKeyDialog(vm, ask.key, ::close)
+        is Ask.DeleteKey -> Confirm(
+            stringResource(R.string.key_delete_title, ask.key.name),
+            if (ask.key.secret) stringResource(R.string.key_delete_secret) else null, R.string.delete, ::close,
+        ) { vm.removeKey(ask.key) }
+        is Ask.ExportSecretKey -> Confirm(
+            stringResource(R.string.key_save_secret), stringResource(R.string.key_save_secret_text), R.string.save, ::close, ask.action,
+        )
+        Ask.NewKey -> NewKeyDialog(vm, ::close)
         is Ask.DeleteContact -> Confirm(
             stringResource(R.string.contact_delete_title, ask.name), null, R.string.delete, ::close, ask.action,
         )

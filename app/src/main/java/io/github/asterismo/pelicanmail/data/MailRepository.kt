@@ -16,10 +16,13 @@ import io.github.asterismo.pelicanmail.mail.ImapClient
 import io.github.asterismo.pelicanmail.mail.ImapException
 import io.github.asterismo.pelicanmail.mail.ImapFolder
 import io.github.asterismo.pelicanmail.mail.KeyFile
+import io.github.asterismo.pelicanmail.mail.Keyring
 import io.github.asterismo.pelicanmail.mail.MailCache
 import io.github.asterismo.pelicanmail.mail.MimePart
 import io.github.asterismo.pelicanmail.mail.NetLog
 import io.github.asterismo.pelicanmail.mail.OutgoingMessage
+import io.github.asterismo.pelicanmail.mail.Pgp
+import io.github.asterismo.pelicanmail.mail.PgpKey
 import io.github.asterismo.pelicanmail.mail.ServerGuess
 import io.github.asterismo.pelicanmail.mail.Servers
 import io.github.asterismo.pelicanmail.mail.SmtpClient
@@ -91,6 +94,43 @@ class MailRepository(context: Context) {
     /** Lo que falló sin que haya una pantalla esperándolo. */
     private val _failures = MutableSharedFlow<Exception>(extraBufferCapacity = 16)
     val failures: SharedFlow<Exception> = _failures
+
+    // ----------------------------------------------------------------- OpenPGP
+
+    private val keyring by lazy { Keyring(File(config, "openpgp"), { secrets.seal(it, KEYS) }, { secrets.unseal(it, KEYS) }) }
+    private val pgp by lazy { Pgp(keyring) { password(it, Secrets.PASSPHRASE) } }
+
+    private val _keys = MutableStateFlow<List<PgpKey>>(emptyList())
+    val keys: StateFlow<List<PgpKey>> = _keys
+
+    init {
+        scope.launch { _keys.value = keyring.all() }
+    }
+
+    /** Algo con las claves, fuera del hilo de la pantalla. */
+    suspend fun <T> withKeys(block: (Keyring) -> T): T = withContext(Dispatchers.IO) {
+        try {
+            block(keyring)
+        } finally {
+            _keys.value = keyring.all()
+        }
+    }
+
+    suspend fun removeKey(fingerprint: String) = withKeys {
+        it.remove(fingerprint)
+        secrets.remove(fingerprint)
+        synchronized(session) { session.remove("$fingerprint/${Secrets.PASSPHRASE}") }
+    }
+
+    /** Guarda la frase si es la correcta; sin [remember], hasta que se cierre la app. */
+    suspend fun unlock(fingerprint: String, passphrase: String, remember: Boolean): Boolean = withContext(Dispatchers.IO) {
+        val ok = keyring.checkPassphrase(fingerprint, passphrase)
+        if (ok) {
+            synchronized(session) { session["$fingerprint/${Secrets.PASSPHRASE}"] = passphrase }
+            if (remember) secrets.put(fingerprint, Secrets.PASSPHRASE, passphrase)
+        }
+        ok
+    }
 
     // ----------------------------------------------------------------- cuentas
 
@@ -285,7 +325,7 @@ class MailRepository(context: Context) {
 
     /** El mensaje entero, de la copia local o del servidor; null si ya no existe. */
     suspend fun open(item: MailItem): MailMessage? = withContext(Dispatchers.IO) {
-        source(item)?.let { MailMessage(MimePart.parse(it)) }
+        source(item)?.let { data -> MimePart.parse(data).let { MailMessage(it, pgp.open(it)) } }
     }
 
     // ------------------------------------------------------------- organización
@@ -369,8 +409,12 @@ class MailRepository(context: Context) {
      * Manda el mensaje. Si termina sin excepción, ya salió: la copia en Enviados y lo demás se
      * hace después, y si falla se avisa aparte para que nadie lo mande dos veces.
      */
-    suspend fun send(a: Account, m: OutgoingMessage, replyTo: MailItem?, draft: DraftRef?) = withContext(Dispatchers.IO) {
-        val bytes = m.build()
+    suspend fun send(
+        a: Account, m: OutgoingMessage, replyTo: MailItem?, draft: DraftRef?, sign: Boolean, encrypt: Boolean,
+    ) = withContext(Dispatchers.IO) {
+        // Si falta una clave o una frase, se sabe acá, antes de conectarse.
+        val entity = pgp.protect(m, sign, encrypt)
+        val bytes = m.build(entity = entity)
         val smtp = SmtpClient(a.smtp, a.name, log)
         try {
             smtp.connect()
@@ -387,7 +431,7 @@ class MailRepository(context: Context) {
             val copy = File(pending, "${a.id}/${System.currentTimeMillis()}.eml")
             runCatching {
                 copy.parentFile?.mkdirs()
-                KeyFile.writeAtomic(copy, m.build(withBcc = true))
+                KeyFile.writeAtomic(copy, m.build(withBcc = true, entity = entity))
             }
             addressBook.learn(m.to + m.cc + m.bcc, ownAddresses)
             replyTo?.let { setFlag(listOf(it), 'R', true) }
@@ -507,6 +551,7 @@ class MailRepository(context: Context) {
     }
 
     private companion object {
+        const val KEYS = "claves-openpgp"
         const val TEST_TIMEOUT = 20_000
         const val REFRESH_MS = 700L
     }

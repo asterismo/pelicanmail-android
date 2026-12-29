@@ -10,6 +10,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.asterismo.pelicanmail.mail.Address
 import io.github.asterismo.pelicanmail.mail.ImapFolder
 import io.github.asterismo.pelicanmail.mail.MessageRow
+import io.github.asterismo.pelicanmail.mail.Keyring
+import io.github.asterismo.pelicanmail.mail.MimePart
+import io.github.asterismo.pelicanmail.mail.OutgoingMessage
+import io.github.asterismo.pelicanmail.mail.Pgp
+import io.github.asterismo.pelicanmail.mail.PgpSignature
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -70,5 +75,22 @@ class DataTest {
         s.remove("cuenta-2")
         assertNull(s.get("cuenta-2", Secrets.INCOMING))
         f.delete()
+    }
+
+    /** La biblioteca de OpenPGP trae su propia criptografía: que no choque con la de Android. */
+    @Test
+    fun openpgp() {
+        val dir = File(context.cacheDir, "openpgp-prueba").apply { deleteRecursively() }
+        val secrets = Secrets(File(context.cacheDir, "claves-prueba"), "prueba")
+        fun ring() = Keyring(dir, { secrets.seal(it, "prueba") }, { secrets.unseal(it, "prueba") })
+        val key = ring().generate("Ana", "ana@example.org", "secreta")
+        val pgp = Pgp(ring()) { "secreta" }
+        val ana = Address("", "ana@example.org")
+        val m = OutgoingMessage(ana, listOf(ana), text = "hola ñandú")
+        val got = pgp.open(MimePart.parse(m.build(entity = pgp.protect(m, sign = true, encrypt = true))))!!
+        assertEquals("hola ñandú\n", got.content!!.plainText())
+        assertEquals(PgpSignature.Status.GOOD, got.signature!!.status)
+        assertEquals(key.fingerprint, got.signature!!.fingerprint)
+        dir.deleteRecursively()
     }
 }

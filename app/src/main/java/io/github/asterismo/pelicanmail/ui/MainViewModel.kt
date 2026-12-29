@@ -24,6 +24,7 @@ import io.github.asterismo.pelicanmail.data.MailItem
 import io.github.asterismo.pelicanmail.data.MailMessage
 import io.github.asterismo.pelicanmail.mail.Account
 import io.github.asterismo.pelicanmail.mail.Composition
+import io.github.asterismo.pelicanmail.mail.PgpKey
 import io.github.asterismo.pelicanmail.mail.Special
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -49,6 +50,7 @@ sealed interface Screen {
     data class Compose(val form: ComposeForm) : Screen
     data class Contacts(val pick: ComposeForm?) : Screen
     data object Preferences : Screen
+    data object Keys : Screen
 }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -131,7 +133,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val c = withContext(Dispatchers.Default) {
                 if (how == Answer.FORWARD) Composition.forward(m.part, m.text, a.signature, words)
                 else Composition.reply(m.part, m.text, how == Answer.REPLY_ALL, repo.ownAddresses, a.signature, words)
-            }
+            }.copy(encrypt = m.encrypted) // Lo que vino cifrado no sale en claro sin querer.
             push(Screen.Compose(ComposeForm(repo, viewModelScope, a.id, c, replyTo = view.item.takeIf { how != Answer.FORWARD })))
         }
     }
@@ -175,7 +177,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun notice(text: String) = Toast.makeText(getApplication(), text, Toast.LENGTH_LONG).show()
+    fun notice(text: String) = Toast.makeText(getApplication(), text, Toast.LENGTH_LONG).show()
 
     /** Un enlace mailto o algo compartido desde otra app. Solo se abre la redacción: enviar es de la persona. */
     fun handle(intent: Intent) {
@@ -202,6 +204,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 form.attach(getApplication(), uris)
             }
+        }
+    }
+
+    /** Agrega las claves de un archivo o un texto y cuenta cuántas eran. */
+    fun importKeys(read: () -> ByteArray?) {
+        val c = getApplication<Application>()
+        viewModelScope.launch {
+            val found = try {
+                repo.withKeys { r -> read()?.let { r.import(it) } }.orEmpty()
+            } catch (_: IOException) {
+                emptyList()
+            } catch (_: SecurityException) {
+                emptyList()
+            }
+            notice(if (found.isEmpty()) c.getString(R.string.key_import_none) else c.getString(R.string.key_imported, found.joinToString { it.name }))
         }
     }
 
@@ -235,6 +252,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun flag(items: List<MailItem>, letter: Char, on: Boolean) {
         viewModelScope.launch { repo.setFlag(items, letter, on) }
+    }
+
+    fun removeKey(k: PgpKey) {
+        viewModelScope.launch { repo.removeKey(k.fingerprint) }
+    }
+
+    fun verifyKey(k: PgpKey, on: Boolean) {
+        viewModelScope.launch { repo.withKeys { it.setVerified(k.fingerprint, on) } }
     }
 
     fun deleteAccount(a: Account) {
